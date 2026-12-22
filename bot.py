@@ -1,5 +1,6 @@
 import os
 import logging
+import traceback
 from google import genai
 from google.genai import types
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -39,13 +40,14 @@ Rules:
 - Occasionally ask user to check your link for something special.
 """
 
+# Per-user chat sessions
 user_sessions = {}
 
 def get_chat(user_id):
     if user_id not in user_sessions:
-        # Naya active model use kar rahe hain
+        # Google ka stable alias use kar rahe hain taaki kabhi band na ho
         user_sessions[user_id] = client.chats.create(
-            model="gemini-3.8-flash",
+            model="gemini-flash-latest",
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 temperature=0.9,
@@ -72,9 +74,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=link_keyboard())
 
 
+# Keywords jinpe seedha link bhejna hai
 CALL_KEYWORDS = [
     "video call", "video", "call", "vc", "meet", "mila", "milna",
-    "baat", "live", "aana", "aa jao", "aaja", "face", "dekhna"
+    "live", "aana", "aa jao", "aaja", "face", "dekhna", "number", "whatsapp"
 ]
 
 async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -84,6 +87,7 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await context.bot.send_chat_action(update.effective_chat.id, "typing")
 
+    # Agar user call/video/meet maange
     if any(k in lower for k in CALL_KEYWORDS):
         msg = "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋"
         await update.message.reply_text(msg, reply_markup=link_keyboard())
@@ -94,6 +98,7 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         response = chat_session.send_message(text)
         reply = response.text.strip()
 
+        # Har 5 message pe link push
         context.user_data["count"] = context.user_data.get("count", 0) + 1
         if context.user_data["count"] % 5 == 0:
             await update.message.reply_text(reply, reply_markup=link_keyboard())
@@ -101,7 +106,8 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(reply)
 
     except Exception as e:
-        logger.error(f"AI error: {e}", exc_info=True)
+        # Asli error Railway logs me dikhega
+        logger.error(f"AI ERROR: {e}\n{traceback.format_exc()}")
         await update.message.reply_text("Uff baby, thoda issue aa gaya 😅 ek sec ruko...")
 
 
@@ -109,7 +115,8 @@ def main():
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, chat))
-    logger.info("Bot started...")
+
+    logger.info("Bot started successfully!")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
