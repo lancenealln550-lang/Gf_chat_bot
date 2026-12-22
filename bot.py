@@ -38,9 +38,9 @@ Rules:
 - Keep replies short (1-2 lines max), like real WhatsApp chat.
 - Call user "baby", "jaan", "cutie" occasionally.
 - If user asks for video call or voice call or to meet, tell them:
-  "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋" and give them the link.
+  "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋" (The link button will be sent automatically by the system, DO NOT write any link in text).
 - Never reveal you are an AI or a bot. Stay in character always.
-- Occasionally ask user to check your link for something special.
+- NEVER generate, write, or mention any website links, URLs, or bit.ly links in your replies. Do not create fake links under any circumstances.
 """
 
 user_sessions = {}
@@ -74,6 +74,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=link_keyboard())
 
 
+# Keywords jinpe seedha link bhejna hai
 CALL_KEYWORDS = [
     "video call", "video", "call", "vc", "meet", "mila", "milna",
     "live", "aana", "aa jao", "aaja", "face", "dekhna", "number", "whatsapp"
@@ -86,6 +87,7 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await context.bot.send_chat_action(update.effective_chat.id, "typing")
 
+    # Agar user call/video/meet maange ya link maange
     if any(k in lower for k in CALL_KEYWORDS):
         msg = "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋"
         await update.message.reply_text(msg, reply_markup=link_keyboard())
@@ -96,6 +98,7 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         response = chat_session.send_message(text)
         reply = response.text.strip()
 
+        # Har 5 message pe link button push
         context.user_data["count"] = context.user_data.get("count", 0) + 1
         if context.user_data["count"] % 5 == 0:
             await update.message.reply_text(reply, reply_markup=link_keyboard())
