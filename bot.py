@@ -1,6 +1,7 @@
 import os
 import logging
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
@@ -21,7 +22,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-genai.configure(api_key=GEMINI_API_KEY)
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 # ===== AI PERSONA =====
 SYSTEM_PROMPT = """You are "Riya", a 22-year-old cute, flirty, romantic girlfriend.
@@ -37,31 +38,29 @@ Rules:
 - Occasionally ask user to check your link for something special.
 """
 
-model = genai.GenerativeModel(
-    model_name="gemini-1.5-flash",
-    system_instruction=SYSTEM_PROMPT
-)
-
 user_sessions = {}
 
-def get_session(user_id):
+def get_chat(user_id):
     if user_id not in user_sessions:
-        user_sessions[user_id] = model.start_chat(history=[])
+        user_sessions[user_id] = client.chats.create(
+            model="gemini-2.0-flash",
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                temperature=0.9,
+            ),
+        )
     return user_sessions[user_id]
 
 
-# ===== LINK BUTTON HELPER =====
 def link_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("💋 Live Aa Jao Baby 💌", url=PROMO_LINK)]
     ])
 
 
-# ===== HANDLERS =====
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     first_name = user.first_name or "baby"
-
     msg = (
         f"Heyy {first_name} 🥰\n\n"
         f"Main Riya hu 😘 tumse baat karke acha lagega...\n\n"
@@ -71,7 +70,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=link_keyboard())
 
 
-# Keywords jinpe bot khud link bhejega
 CALL_KEYWORDS = [
     "video call", "video", "call", "vc", "meet", "mila", "milna",
     "baat", "live", "aana", "aa jao", "aaja", "face", "dekhna"
@@ -84,18 +82,16 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await context.bot.send_chat_action(update.effective_chat.id, "typing")
 
-    # Agar user call/video/meet maange → seedha link + "live hu aa jao"
     if any(k in lower for k in CALL_KEYWORDS):
         msg = "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋"
         await update.message.reply_text(msg, reply_markup=link_keyboard())
         return
 
     try:
-        session = get_session(user.id)
-        response = session.send_message(text)
+        chat_session = get_chat(user.id)
+        response = chat_session.send_message(text)
         reply = response.text.strip()
 
-        # Har 5 message pe link push
         context.user_data["count"] = context.user_data.get("count", 0) + 1
         if context.user_data["count"] % 5 == 0:
             await update.message.reply_text(reply, reply_markup=link_keyboard())
@@ -103,7 +99,7 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(reply)
 
     except Exception as e:
-        logger.error(f"AI error: {e}")
+        logger.error(f"AI error: {e}", exc_info=True)
         await update.message.reply_text("Uff baby, thoda issue aa gaya 😅 ek sec ruko...")
 
 
@@ -111,7 +107,6 @@ def main():
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, chat))
-
     logger.info("Bot started...")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
