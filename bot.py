@@ -23,8 +23,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Naya SDK client
-client = genai.Client(api_key=GEMINI_API_KEY)
+# v1beta zaroori hai warna naye models 404 dete hain
+client = genai.Client(
+    api_key=GEMINI_API_KEY,
+    http_options=types.HttpOptions(api_version="v1beta")
+)
 
 # ===== AI PERSONA =====
 SYSTEM_PROMPT = """You are "Riya", a 22-year-old cute, flirty, romantic girlfriend.
@@ -40,14 +43,12 @@ Rules:
 - Occasionally ask user to check your link for something special.
 """
 
-# Per-user chat sessions
 user_sessions = {}
 
 def get_chat(user_id):
     if user_id not in user_sessions:
-        # Google ka stable alias use kar rahe hain taaki kabhi band na ho
         user_sessions[user_id] = client.chats.create(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 temperature=0.9,
@@ -74,7 +75,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=link_keyboard())
 
 
-# Keywords jinpe seedha link bhejna hai
 CALL_KEYWORDS = [
     "video call", "video", "call", "vc", "meet", "mila", "milna",
     "live", "aana", "aa jao", "aaja", "face", "dekhna", "number", "whatsapp"
@@ -87,7 +87,6 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await context.bot.send_chat_action(update.effective_chat.id, "typing")
 
-    # Agar user call/video/meet maange
     if any(k in lower for k in CALL_KEYWORDS):
         msg = "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋"
         await update.message.reply_text(msg, reply_markup=link_keyboard())
@@ -98,7 +97,6 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         response = chat_session.send_message(text)
         reply = response.text.strip()
 
-        # Har 5 message pe link push
         context.user_data["count"] = context.user_data.get("count", 0) + 1
         if context.user_data["count"] % 5 == 0:
             await update.message.reply_text(reply, reply_markup=link_keyboard())
@@ -106,7 +104,6 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(reply)
 
     except Exception as e:
-        # Asli error Railway logs me dikhega
         logger.error(f"AI ERROR: {e}\n{traceback.format_exc()}")
         await update.message.reply_text("Uff baby, thoda issue aa gaya 😅 ek sec ruko...")
 
