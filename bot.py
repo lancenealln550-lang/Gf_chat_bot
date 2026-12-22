@@ -22,6 +22,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Naya SDK client
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 # ===== AI PERSONA =====
@@ -42,8 +43,9 @@ user_sessions = {}
 
 def get_chat(user_id):
     if user_id not in user_sessions:
+        # Naya active model use kar rahe hain
         user_sessions[user_id] = client.chats.create(
-            model="gemini-2.0-flash",
+            model="gemini-3.8-flash",
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 temperature=0.9,
