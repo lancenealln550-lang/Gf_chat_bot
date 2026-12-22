@@ -23,7 +23,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# v1beta zaroori hai warna naye models 404 dete hain
+# v1beta API version zaroori hai
 client = genai.Client(
     api_key=GEMINI_API_KEY,
     http_options=types.HttpOptions(api_version="v1beta")
@@ -48,10 +48,9 @@ user_sessions = {}
 def get_chat(user_id):
     if user_id not in user_sessions:
         user_sessions[user_id] = client.chats.create(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
-                temperature=0.9,
             ),
         )
     return user_sessions[user_id]
