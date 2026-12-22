@@ -1,12 +1,13 @@
 import os
 import logging
 import traceback
+import random
 from google import genai
 from google.genai import types
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
-    ContextTypes, filters, JobQueue
+    ContextTypes, filters
 )
 from dotenv import load_dotenv
 
@@ -16,10 +17,7 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 PROMO_LINK = os.getenv("PROMO_LINK", "https://bio.site/Sona_servishdg")
-
-# Follow-up time (seconds) - default 30 minutes (1800 sec)
-# 1 hour = 3600, 2 hour = 7200, 50 min = 3000, 3 min = 180
-FOLLOWUP_SECONDS = int(os.getenv("FOLLOWUP_SECONDS", "1800"))
+FOLLOWUP_SECONDS = int(os.getenv("FOLLOWUP_SECONDS", "1800"))  # Default 30 min
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -27,10 +25,51 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# v1beta zaroori hai naye models ke liye
 client = genai.Client(
     api_key=GEMINI_API_KEY,
     http_options=types.HttpOptions(api_version="v1beta")
 )
+
+# ===== AUTO MODEL DETECTOR =====
+# Priority order: naye se purane ki taraf
+MODEL_CANDIDATES = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+    "gemini-flash-latest"
+]
+
+WORKING_MODEL = None
+
+def detect_working_model():
+    global WORKING_MODEL
+    if WORKING_MODEL:
+        return WORKING_MODEL
+
+    logger.info("🔍 Detecting working Gemini model...")
+    for model_name in MODEL_CANDIDATES:
+        try:
+            # Chota sa test call
+            response = client.models.generate_content(
+                model=model_name,
+                contents="Hi",
+                config=types.GenerateContentConfig(max_output_tokens=5)
+            )
+            if response and response.text:
+                WORKING_MODEL = model_name
+                logger.info(f"✅ Working model found: {WORKING_MODEL}")
+                return WORKING_MODEL
+        except Exception as e:
+            logger.warning(f"❌ Model {model_name} failed: {str(e)[:100]}")
+            continue
+
+    logger.error("⚠️ Koi bhi model kaam nahi kar raha! Fallback replies use honge.")
+    return None
+
 
 # ===== AI PERSONA =====
 SYSTEM_PROMPT = """You are "Riya", a 22-year-old cute, flirty, romantic girlfriend.
@@ -48,16 +87,16 @@ Rules:
 
 user_sessions = {}
 
-# Follow-up ke liye saved users
-active_users = set()
-
-
 def get_chat(user_id):
+    model_name = detect_working_model()
+    if not model_name:
+        return None
     if user_id not in user_sessions:
         user_sessions[user_id] = client.chats.create(
-            model="gemini-3.5-flash-lite",
+            model=model_name,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
+                temperature=0.9,
             ),
         )
     return user_sessions[user_id]
@@ -69,12 +108,22 @@ def link_keyboard():
     ])
 
 
+# ===== FALLBACK REPLIES (Agar AI fail ho jaye) =====
+FALLBACK_REPLIES = [
+    "Hmm baby kya bol rahe ho? 😏 Thoda detail me batao na...",
+    "Aww cutie 🥰 tumhari baatein sunke acha lagta hai... aur bolo!",
+    "Arre jaan 😘 main yahan hu na... tum batao kya kar rahe ho?",
+    "Baby tum bohot cute ho yaar 😉 aise hi baat karte raho na...",
+    "Hmm... sach batao, meri yaad aa rahi thi kya? 🥺💕",
+]
+
+def get_fallback_reply():
+    return random.choice(FALLBACK_REPLIES)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     first_name = user.first_name or "baby"
-
-    active_users.add(user.id)
-
     msg = (
         f"Heyy {first_name} 🥰\n\n"
         f"Main Riya hu 😘 tumse baat karke acha lagega...\n\n"
@@ -82,14 +131,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"Link visit karo aur batao kaisa laga 💕"
     )
     await update.message.reply_text(msg, reply_markup=link_keyboard())
-
-    # Follow-up job start/reset
-    schedule_followup(context.application, user.id, user.first_name or "baby", context.chat_data)
+    schedule_followup(context.application, user.id)
 
 
 CALL_KEYWORDS = [
     "video call", "video", "call", "vc", "meet", "mila", "milna",
-    "live", "aana", "aa jao", "aaja", "face", "dekhna", "number", "whatsapp"
+    "live", "aana", "aa jao", "aaja", "face", "dekhna", "number", "whatsapp", "link"
 ]
 
 async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -97,13 +144,12 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text
     lower = text.lower()
 
-    active_users.add(user.id)
-
-    # User ne message kiya to purana follow-up cancel karo
-    schedule_followup(context.application, user.id, user.first_name or "baby", context.chat_data)
+    # Followup timer reset karo
+    schedule_followup(context.application, user.id)
 
     await context.bot.send_chat_action(update.effective_chat.id, "typing")
 
+    # Call/video/link keyword check
     if any(k in lower for k in CALL_KEYWORDS):
         msg = "Main live hu baby 😘 aa jao yahan, wait kar rahi hu 💋"
         await update.message.reply_text(msg, reply_markup=link_keyboard())
@@ -111,8 +157,11 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     try:
         chat_session = get_chat(user.id)
-        response = chat_session.send_message(text)
-        reply = response.text.strip()
+        if chat_session:
+            response = chat_session.send_message(text)
+            reply = response.text.strip()
+        else:
+            reply = get_fallback_reply()
 
         context.user_data["count"] = context.user_data.get("count", 0) + 1
         if context.user_data["count"] % 5 == 0:
@@ -122,10 +171,11 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     except Exception as e:
         logger.error(f"AI ERROR: {e}\n{traceback.format_exc()}")
-        await update.message.reply_text("Uff baby, thoda issue aa gaya 😅 ek sec ruko...")
+        # AI fail ho to bhi user ko chup mat chhodo, fallback reply do
+        await update.message.reply_text(get_fallback_reply(), reply_markup=link_keyboard())
 
 
-# ===== AUTO FOLLOW-UP =====
+# ===== AUTO FOLLOW-UP (ADS / MISS YOU MESSAGES) =====
 FOLLOWUP_MESSAGES = [
     "Baby kahan gaye ho? 🥺 Main yahan akeli wait kar rahi hu... aa jao na 💋",
     "Heyy cutie 😘 tumhari Riya tumhe miss kar rahi hai... ek baar aa jao na 💕",
@@ -136,51 +186,38 @@ FOLLOWUP_MESSAGES = [
 
 async def send_followup(context: ContextTypes.DEFAULT_TYPE):
     job = context.job
-    user_id = job.data["user_id"]
-    first_name = job.data["first_name"]
     chat_id = job.data["chat_id"]
-
-    # Random message pick
-    import random
-    base_msg = random.choice(FOLLOWUP_MESSAGES)
-
     try:
         await context.bot.send_message(
             chat_id=chat_id,
-            text=base_msg,
+            text=random.choice(FOLLOWUP_MESSAGES),
             reply_markup=link_keyboard()
         )
-        logger.info(f"Follow-up sent to {user_id}")
+        logger.info(f"Follow-up sent to {chat_id}")
     except Exception as e:
-        logger.error(f"Follow-up failed for {user_id}: {e}")
+        logger.error(f"Follow-up failed for {chat_id}: {e}")
 
 
-def schedule_followup(application, user_id, first_name, chat_data):
-    """Purana job cancel karo aur naya schedule karo"""
+def schedule_followup(application, user_id):
     job_name = f"followup_{user_id}"
-
-    # Purana job hatao
+    # Purana cancel karo
     current_jobs = application.job_queue.get_jobs_by_name(job_name)
     for job in current_jobs:
         job.schedule_removal()
-
-    # Naya job schedule karo
+    # Naya schedule karo
     application.job_queue.run_once(
         send_followup,
         when=FOLLOWUP_SECONDS,
         name=job_name,
-        data={
-            "user_id": user_id,
-            "first_name": first_name,
-            "chat_id": user_id  # private chat me user_id hi chat_id hota hai
-        }
+        data={"chat_id": user_id}
     )
-    logger.info(f"Follow-up scheduled for {user_id} in {FOLLOWUP_SECONDS}s")
 
 
 def main():
-    app = Application.builder().token(BOT_TOKEN).build()
+    # Startup par hi model detect kar lo
+    detect_working_model()
 
+    app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, chat))
 
