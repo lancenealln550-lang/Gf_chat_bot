@@ -12,9 +12,10 @@ API_ID = int(os.environ.get("API_ID", 34783446))
 API_HASH = os.environ.get("API_HASH", "c1da051b38797498a32805f762c36bd3")
 STRING_SESSION = os.environ.get("STRING_SESSION", "")
 SOURCE_CHANNEL = int(os.environ.get("SOURCE_CHANNEL", -1002402900208))
-TARGET_CHANNEL = int(os.environ.get("TARGET_CHANNEL", -1003688356129))
-DELETE_DELAY = int(os.environ.get("DELETE_DELAY", 15))   # 15 sec baad delete
-GAP_DELAY = int(os.environ.get("GAP_DELAY", 30))          # har 30 sec me ek CC
+TARGET_CHANNEL = int(os.environ.get("TARGET_CHANNEL", -1002592984675))
+DELETE_DELAY = int(os.environ.get("DELETE_DELAY", 40))   # 40 sec baad delete
+GAP_DELAY = int(os.environ.get("GAP_DELAY", 40))          # har batch ke baad 40 sec gap
+BATCH_SIZE = 14                                            # ek baar me 14 CC
 
 # ===== BLOCK BINS =====
 BLOCK_BINS = {
@@ -44,8 +45,11 @@ cc_regex = re.compile(
     re.IGNORECASE
 )
 
-msg_counter = 0
+# Batch buffer
+cc_buffer = []
+batch_counter = 0
 lock = asyncio.Lock()
+buffer_lock = asyncio.Lock()
 
 # ===== BOT STARTED MESSAGE =====
 async def send_startup_message():
@@ -58,10 +62,45 @@ async def send_startup_message():
     except Exception as e:
         print(f"⚠️ Could not send startup message: {e}")
 
+# ===== SEND BATCH =====
+async def send_batch():
+    global cc_buffer, batch_counter
+    async with buffer_lock:
+        if not cc_buffer:
+            return
+        batch = cc_buffer[:BATCH_SIZE]
+        cc_buffer = cc_buffer[BATCH_SIZE:]
+
+    if not batch:
+        return
+
+    # Top pe /mau aur fir line by line CC
+    text = "/mau\n" + "\n".join(batch)
+
+    try:
+        async with lock:
+            msg = await client.send_message(TARGET_CHANNEL, text)
+            batch_counter += 1
+            print(f"✅ SENT BATCH #{batch_counter} ({len(batch)} CCs)")
+            print(f"📄 Content:\n{text[:200]}...")
+
+            await asyncio.sleep(DELETE_DELAY)
+            await msg.delete()
+            print(f"🗑️ Batch deleted after {DELETE_DELAY}s")
+
+            await asyncio.sleep(GAP_DELAY)
+            print(f"⏳ Gap of {GAP_DELAY}s completed")
+
+    except FloodWaitError as e:
+        print(f"⏳ Flood wait: {e.seconds}s")
+        await asyncio.sleep(e.seconds + 5)
+    except Exception as e:
+        print(f"❌ Error sending batch: {e}")
+
 # ===== MESSAGE HANDLER =====
 @client.on(events.NewMessage(chats=SOURCE_CHANNEL))
 async def handler(event):
-    global msg_counter
+    global cc_buffer
     if not event.text:
         return
 
@@ -71,6 +110,7 @@ async def handler(event):
         print("⚠️ No CC found")
         return
 
+    added = 0
     for match in matches:
         try:
             if len(match) >= 4:
@@ -96,28 +136,23 @@ async def handler(event):
                     print(f"♻️ Duplicate skipped")
                     continue
 
-                async with lock:
+                async with buffer_lock:
                     posted.add(card_hash)
                     with open(dup_file, "a") as f:
                         f.write(card_hash + "\n")
+                    cc_buffer.append(full_cc)
+                    added += 1
+                    print(f"📦 Buffered: {full_cc[:10]}*** | Buffer size: {len(cc_buffer)}")
 
-                    try:
-                        # /chk added before CC
-                        msg = await client.send_message(TARGET_CHANNEL, f"/chk {full_cc}")
-                        msg_counter += 1
-                        print(f"✅ SENT: /chk {full_cc[:10]}*** | Total: {msg_counter}")
-                        await asyncio.sleep(DELETE_DELAY)
-                        await msg.delete()
-                        print(f"🗑️ Deleted after {DELETE_DELAY}s")
-                        await asyncio.sleep(GAP_DELAY)
-                    except FloodWaitError as e:
-                        print(f"⏳ Flood wait: {e.seconds}s")
-                        await asyncio.sleep(e.seconds + 5)
-                    except Exception as e:
-                        print(f"❌ Error: {e}")
+                # Agar buffer 14 ho gaya to turant batch send karo
+                if len(cc_buffer) >= BATCH_SIZE:
+                    await send_batch()
+
         except Exception as e:
             print(f"❌ Processing error: {e}")
             continue
+
+    print(f"✅ Added {added} CCs to buffer. Current buffer: {len(cc_buffer)}/{BATCH_SIZE}")
 
 # ===== MAIN =====
 async def main():
