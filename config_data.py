@@ -31,14 +31,14 @@ MAIN_CATEGORIES = [
 # ⏳ SUB-BUTTONS (8 Duration + 1 Demo + 1 Back = 10 Buttons)
 # Format: (Duration Name, Price, Details)
 DURATIONS = [
-    ("⏳ 6 Hours", 49, "⏳ Duration: 6 Hours\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("⏳ 12 Hours", 99, "⏳ Duration: 12 Hours\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("📅 1 Day", 150, "⏳ Duration: 24 Hours (1 Day)\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("📅 3 Days", 300, "⏳ Duration: 3 Days\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("📅 7 Days", 600, "⏳ Duration: 7 Days\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("📅 15 Days", 900, "⏳ Duration: 15 Days\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("📅 20 Days", 1200, "⏳ Duration: 20 Days\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & Trusted"),
-    ("👑 1 Month", 1500, "⏳ Duration: 1 Month (30 Days)\n🎮 Works On: Free Fire All\n🛡️ 100% Safe & onlineB_FILE = os.getenv("DB_FILE", "users.json")
+    ("⏳ 6 Hours", 49, "⏳ Duration: 6 Hours\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("⏳ 12 Hours", 99, "⏳ Duration: 12 Hours\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("📅 1 Day", 150, "⏳ Duration: 24 Hours (1 Day)\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("📅 3 Days", 300, "⏳ Duration: 3 Days\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("📅 7 Days", 600, "⏳ Duration: 7 Days\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("📅 15 Days", 900, "⏳ Duration: 15 Days\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("📅 20 Days", 1200, "⏳ Duration: 20 Days\n🎮 Works On: Free Fire\n🛡️ 100% Safe & Trusted"),
+    ("👑 1 Month", 1500, "⏳ Duration: 1 Month (30 Days)\n🎮 Works On: Free Fire\n🛡️ 100% Safe & onlineB_FILE = os.getenv("DB_FILE", "users.json")
 users = {}
 pending = {}
 bot_active = {}
