@@ -121,6 +121,7 @@ async def buy(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     await context.bot.send_photo(chat_id=user.id, photo=qr_buf, caption=caption, reply_markup=cfg.product_keyboard(cat_idx), parse_mode="HTML")
 
+# ✅ UPDATED DEMO FUNCTION (No Buttons)
 async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -132,15 +133,13 @@ async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"🎬 <b>DEMO VIDEO</b> 🎬\n\n"
         f"📦 <b>Category:</b> {cat_name}\n\n"
-        f"🔗 <b>Video Link:</b>\n{video}\n\n"
-        f"👆 <i>Video dekhne ke liye button dabayein</i>"
+        f"🔗 <b>Video Link:</b>\n{video}"
     )
-    keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("🎬 OPEN VIDEO", url=video)],
-        [InlineKeyboardButton("🔙 BACK TO PLANS", callback_data=f"cat|{cat_idx}")],
-        [InlineKeyboardButton("🛒 BACK TO SHOP", callback_data="shop")],
-    ])
-    await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML", disable_web_page_preview=True)
+    await query.message.reply_text(
+        text,
+        parse_mode="HTML",
+        disable_web_page_preview=False
+    )
 
 async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
