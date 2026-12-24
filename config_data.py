@@ -16,16 +16,16 @@ REMINDER_INTERVAL = int(os.getenv("REMINDER_INTERVAL", "5"))
 # 🎮 MAIN 10 PRODUCT BUTTONS (Naam baad mein change kar sakte hain)
 # Format: (Button Name, Demo Video Link)
 MAIN_CATEGORIES = [
-    ("🔥 H4X ROOT PANNEL (Anti Ben )", "https://youtu.be/VIDEO_LINK_1"),
-    ("💎 Category 2", "https://youtu.be/VIDEO_LINK_2"),
-    ("⚡ Category 3", "https://youtu.be/VIDEO_LINK_3"),
-    ("🎁 Category 4", "https://youtu.be/VIDEO_LINK_4"),
-    ("🏆 Category 5", "https://youtu.be/VIDEO_LINK_5"),
-    ("💯 Category 6", "https://youtu.be/VIDEO_LINK_6"),
-    ("👑 Category 7", "https://youtu.be/VIDEO_LINK_7"),
-    ("🚀 Category 8", "https://youtu.be/VIDEO_LINK_8"),
-    ("⭐ Category 9", "https://youtu.be/VIDEO_LINK_9"),
-    ("🎯 Category 10", "https://youtu.be/VIDEO_LINK_10"),
+    ("🔥 H4X ROOT PANNEL", "https://youtu.be/VIDEO_LINK_1"),
+    ("💎 REZZX MOD ANDROID+IOS", "https://youtu.be/VIDEO_LINK_2"),
+    ("⚡ DRIP WIRE ANDROID+IOS", "https://youtu.be/VIDEO_LINK_3"),
+    ("🎁 PRIME HOOK ANDROID", "https://youtu.be/VIDEO_LINK_4"),
+    ("🏆 FFLUORIT MAGIC ANDROID+IOS", "https://youtu.be/VIDEO_LINK_5"),
+    ("💯 RAPID CORE ROOT PANNEL", "https://youtu.be/VIDEO_LINK_6"),
+    ("👑 ELIT HEX NON ROOT PANNEL", "https://youtu.be/VIDEO_LINK_7"),
+    ("🚀 H4X BODY PANNEL ANDROID", "https://youtu.be/VIDEO_LINK_8"),
+    ("⭐ ELITE MODZZ MAGICK ", "https://youtu.be/VIDEO_LINK_9"),
+    ("🎯 MEGA PRIME ANDROID+IOS+PC", "https://youtu.be/VIDEO_LINK_10"),
 ]
 
 # ⏳ SUB-BUTTONS (8 Duration + 1 Demo + 1 Back = 10 Buttons)
