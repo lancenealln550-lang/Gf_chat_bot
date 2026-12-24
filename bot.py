@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 users = {}
 pending = {}
 bot_active = {}
-reminder_custom_text = "🔔 REMINDER 🔔\n\n🏪 FREE FIRE STORE abhi online hai!\n👇 Shop karne ke liye /start bhejein"
+reminder_custom_text = "🔔 <b>REMINDER</b> 🔔\n\n🏪 <b>FREE FIRE STORE</b> abhi online hai!\n👇 Shop karne ke liye /start bhejein"
 
 def load_db():
     global users, bot_active, reminder_custom_text
@@ -76,7 +76,10 @@ def make_qr(price):
     return buf
 
 def main_menu_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton("🛒 SHOP NOW 🛒", callback_data="shop")], [InlineKeyboardButton("🏠 HOME", callback_data="home")]])
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🛒 SHOP NOW 🛒", callback_data="shop")],
+        [InlineKeyboardButton("🏠 HOME", callback_data="home")]
+    ])
 
 def shop_keyboard():
     keyboard = [[InlineKeyboardButton(name, callback_data=f"detail|{i}")] for i, (name, _, _, _) in enumerate(PRODUCTS)]
@@ -93,14 +96,10 @@ def detail_keyboard(idx):
 
 def product_keyboard(idx):
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🎬 WATCH DEMO VIDEO", callback_data=f"demo|{idx}")],
         [InlineKeyboardButton("✅ CONFIRM PAYMENT ✅", callback_data="confirm")],
         [InlineKeyboardButton("🔙 BACK TO DETAIL", callback_data=f"detail|{idx}")],
         [InlineKeyboardButton("🛒 BACK TO SHOP", callback_data="shop")],
     ])
-
-def back_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 BACK TO SHOP", callback_data="shop")], [InlineKeyboardButton("🏠 HOME", callback_data="home")]])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -109,15 +108,23 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save_db()
     data = get_user(user.id, user.first_name)
     text = (
-        f"🏪 <b>FREE FIRE STORE</b> 🏪\n\n💎 <b>Premium Games Key</b>\n🔒 <b>100% Secure Payment</b>\n\n"
-        f"━━━━━━━━━━━━━━━━━\n👤 <b>Name:</b> {data['name']}\n🆔 <b>ID:</b> <code>{user.id}</code>\n💵 <b>Balance:</b> ₹{data.get('balance', 0)}\n━━━━━━━━━━━━━━━━━\n\n👇 <b>Tap below to shop now:</b>"
+        f"🏪 <b>FREE FIRE STORE</b> 🏪\n\n"
+        f"💎 <b>Premium Games Key</b>\n"
+        f"🔒 <b>100% Secure Payment</b>\n"
+        f"🛡️ <b>Safe & Trusted</b>\n\n"
+        f"━━━━━━━━━━━━━━━━━\n"
+        f"👤 <b>Name:</b> {data['name']}\n"
+        f"🆔 <b>ID:</b> <code>{user.id}</code>\n"
+        f"💵 <b>Wallet Balance:</b> ₹{data.get('balance', 0)}\n"
+        f"━━━━━━━━━━━━━━━━━\n\n"
+        f"👇 <b>Tap below to shop now:</b>"
     )
     await update.message.reply_text(text, reply_markup=main_menu_keyboard(), parse_mode="HTML")
 
 async def stop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot_active[str(update.effective_user.id)] = False
     save_db()
-    await update.message.reply_text("🔴 <b>Bot stopped.</b> Wapas start karne ke liye /start bhejein.", parse_mode="HTML")
+    await update.message.reply_text("🔴 <b>Bot stopped.</b>\nWapas start karne ke liye /start bhejein.", parse_mode="HTML")
 
 async def home(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -126,8 +133,16 @@ async def home(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pending.pop(user.id, None)
     data = get_user(user.id, user.first_name)
     text = (
-        f"🏪 <b>FREE FIRE STORE</b> 🏪\n\n💎 <b>Premium Games Key</b>\n🔒 <b>100% Secure Payment</b>\n\n"
-        f"━━━━━━━━━━━━━━━━━\n👤 <b>Name:</b> {data['name']}\n🆔 <b>ID:</b> <code>{user.id}</code>\n💵 <b>Balance:</b> ₹{data.get('balance', 0)}\n━━━━━━━━━━━━━━━━━\n\n👇 <b>Tap below to shop now:</b>"
+        f"🏪 <b>FREE FIRE STORE</b> 🏪\n\n"
+        f"💎 <b>Premium Games Key</b>\n"
+        f"🔒 <b>100% Secure Payment</b>\n"
+        f"🛡️ <b>Safe & Trusted</b>\n\n"
+        f"━━━━━━━━━━━━━━━━━\n"
+        f"👤 <b>Name:</b> {data['name']}\n"
+        f"🆔 <b>ID:</b> <code>{user.id}</code>\n"
+        f"💵 <b>Wallet Balance:</b> ₹{data.get('balance', 0)}\n"
+        f"━━━━━━━━━━━━━━━━━\n\n"
+        f"👇 <b>Tap below to shop now:</b>"
     )
     try:
         await query.edit_message_text(text, reply_markup=main_menu_keyboard(), parse_mode="HTML")
@@ -151,7 +166,13 @@ async def product_detail(update: Update, context: ContextTypes.DEFAULT_TYPE):
         name, price, video, details = PRODUCTS[idx]
     except (ValueError, IndexError):
         return
-    text = f"📦 <b>PRODUCT DETAILS</b> 📦\n\n🔹 <b>Name:</b> {name}\n💰 <b>Price:</b> ₹{price}\n\n📋 <b>Details:</b>\n{details}"
+    text = (
+        f"📦 <b>PRODUCT DETAILS</b> 📦\n\n"
+        f"🔹 <b>Name:</b> {name}\n"
+        f"💰 <b>Price:</b> ₹{price}\n\n"
+        f"📋 <b>Full Details:</b>\n{details}\n\n"
+        f"🎬 <i>Demo video dekhne ke liye niche button dabayein</i>"
+    )
     try:
         await query.edit_message_text(text, reply_markup=detail_keyboard(idx), parse_mode="HTML")
     except Exception:
@@ -168,7 +189,13 @@ async def buy(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = query.from_user
     pending[user.id] = {"product": name, "price": price, "index": idx, "state": "waiting_confirm"}
     qr_buf = make_qr(price)
-    caption = f"📦 <b>Product:</b> {name}\n💰 <b>Price:</b> ₹{price}\n\n📱 <b>Scan QR to pay ₹{price}:</b>\n💳 <b>UPI ID:</b> <code>{UPI_ID}</code>\n\n⚠️ <i>Payment ke baad CONFIRM PAYMENT dabayein</i>"
+    caption = (
+        f"📦 <b>Product:</b> {name}\n"
+        f"💰 <b>Price:</b> ₹{price}\n\n"
+        f"📱 <b>Scan this QR to pay ₹{price}:</b>\n\n"
+        f"💳 <b>UPI ID:</b> <code>{UPI_ID}</code>\n\n"
+        f"⚠️ <i>Payment ke baad niche CONFIRM PAYMENT dabayein</i>"
+    )
     try:
         await query.message.delete()
     except Exception:
@@ -183,22 +210,26 @@ async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         name, price, video, _ = PRODUCTS[idx]
     except (ValueError, IndexError):
         return
-    text = f"🎬 <b>DEMO VIDEO</b>\n\n📦 <b>Product:</b> {name}\n💰 <b>Price:</b> ₹{price}\n\n🔗 <b>Link:</b>\n{video}"
+    text = (
+        f"🎬 <b>DEMO VIDEO</b> 🎬\n\n"
+        f"📦 <b>Product:</b> {name}\n"
+        f"💰 <b>Price:</b> ₹{price}\n\n"
+        f"🔗 <b>Video Link:</b>\n{video}"
+    )
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton("🎬 OPEN VIDEO", url=video)],
         [InlineKeyboardButton("🔙 BACK TO DETAIL", callback_data=f"detail|{idx}")],
         [InlineKeyboardButton("💳 CONTINUE PAYMENT", callback_data=f"buy|{idx}")],
     ])
-    await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML", disable_web_page_preview=True)
-async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML", disable_web_page_preview=True)async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     user = query.from_user
     if user.id not in pending:
-        await query.message.reply_text("❌ <b>Session expired.</b> /start bhejein.", reply_markup=back_keyboard(), parse_mode="HTML")
+        await query.message.reply_text("❌ <b>Session expired.</b> /start bhejein.", parse_mode="HTML")
         return
     pending[user.id]["state"] = "waiting_screenshot"
-    await query.message.reply_text("📸 <b>Payment screenshot bhejein.</b>", reply_markup=back_keyboard(), parse_mode="HTML")
+    await query.message.reply_text("📸 <b>Please send your payment screenshot now.</b>", parse_mode="HTML")
 
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -206,7 +237,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     pending[user.id]["screenshot"] = update.message.photo[-1].file_id
     pending[user.id]["state"] = "waiting_name"
-    await update.message.reply_text("✍️ <b>Payment kis naam se kiya hai?</b>", reply_markup=back_keyboard(), parse_mode="HTML")
+    await update.message.reply_text("✍️ <b>Now send the name from which you made the payment:</b>", parse_mode="HTML")
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -217,17 +248,24 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if pending[user.id].get("state") == "waiting_name":
         p = pending[user.id]
         data = get_user(user.id, user.first_name)
-        channel_text = f"🆕 <b>NEW PAYMENT REQUEST</b>\n\n👤 <b>User:</b> {data['name']}\n🆔 <code>{user.id}</code>\n📦 <b>Product:</b> {p['product']}\n💰 <b>Amount:</b> ₹{p['price']}\n✍️ <b>Paid Name:</b> {text_in}"
+        channel_text = (
+            f"🆕 <b>NEW PAYMENT REQUEST</b> 🆕\n\n"
+            f"👤 <b>User Name:</b> {data['name']}\n"
+            f"🆔 <b>User ID:</b> <code>{user.id}</code>\n"
+            f"📦 <b>Product:</b> {p['product']}\n"
+            f"💰 <b>Amount:</b> ₹{p['price']}\n"
+            f"✍️ <b>Paid From Name:</b> {text_in}"
+        )
         keyboard = InlineKeyboardMarkup([[
             InlineKeyboardButton("✅ APPROVE", callback_data=f"approve|{user.id}|{p['price']}"),
             InlineKeyboardButton("❌ REJECT", callback_data=f"reject|{user.id}|{p['price']}")
         ]])
         try:
             await context.bot.send_photo(chat_id=CHANNEL_ID, photo=p["screenshot"], caption=channel_text, reply_markup=keyboard, parse_mode="HTML")
-            await update.message.reply_text("✅ <b>Request sent for verification!</b>", reply_markup=back_keyboard(), parse_mode="HTML")
+            await update.message.reply_text("✅ <b>Request sent for verification!</b>\n\n⏳ <i>Please wait for admin approval.</i>", parse_mode="HTML")
         except Exception as e:
-            logger.error(f"Channel error: {e}")
-            await update.message.reply_text("❌ <b>Failed to send request.</b>")
+            logger.error(f"Channel send error: {e}")
+            await update.message.reply_text("❌ <b>Failed to send request.</b> Please contact admin.", parse_mode="HTML")
         pending.pop(user.id, None)
         return
     await start(update, context)
@@ -235,7 +273,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def approve_reject(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if query.from_user.id != ADMIN_ID:
-        await query.answer("❌ Only admin!", show_alert=True)
+        await query.answer("❌ Only admin can do this!", show_alert=True)
         return
     await query.answer()
     action, target_uid, price = query.data.split("|")
@@ -245,38 +283,47 @@ async def approve_reject(update: Update, context: ContextTypes.DEFAULT_TYPE):
         u["balance"] = u.get("balance", 0) + price
         save_db()
         try:
-            await context.bot.send_message(chat_id=int(target_uid), text=f"✅ <b>PAYMENT APPROVED!</b>\n\n💰 ₹{price} added\n💵 <b>Balance:</b> ₹{u['balance']}\n🔗 <b>Link:</b>\n{SUCCESS_LINK}", parse_mode="HTML")
-        except Exception:
-            pass
+            await context.bot.send_message(
+                chat_id=int(target_uid),
+                text=(
+                    f"✅ <b>PAYMENT APPROVED!</b> ✅\n\n"
+                    f"💰 <b>₹{price}</b> added to your wallet\n"
+                    f"💵 <b>New Balance:</b> ₹{u['balance']}\n\n"
+                    f"🔗 <b>Your Link:</b>\n{SUCCESS_LINK}\n\n"
+                    f"🎉 <b>Thank you for your purchase!</b>"
+                ),
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            logger.error(f"User notify error: {e}")
         try:
             await query.edit_message_caption(caption=query.message.caption + "\n\n✅ <b>APPROVED</b>", parse_mode="HTML")
         except Exception:
             pass
     elif action == "reject":
         try:
-            await context.bot.send_message(chat_id=int(target_uid), text="❌ <b>PAYMENT REJECTED</b>", parse_mode="HTML")
-        except Exception:
-            pass
+            await context.bot.send_message(chat_id=int(target_uid), text="❌ <b>PAYMENT REJECTED</b> ❌\n\nPlease contact support.", parse_mode="HTML")
+        except Exception as e:
+            logger.error(f"User notify error: {e}")
         try:
             await query.edit_message_caption(caption=query.message.caption + "\n\n❌ <b>REJECTED</b>", parse_mode="HTML")
         except Exception:
             pass
 
-# ADMIN COMMANDS
 async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID: return
     await update.message.reply_text(
-        "👑 <b>ADMIN COMMANDS</b>\n\n"
-        "/stats - Bot stats (Old/New users)\n"
-        "/broadcast &lt;msg&gt; - Sabko msg\n"
-        "/setreminder &lt;msg&gt; - Reminder badlein\n"
-        "/addbalance &lt;uid&gt; &lt;amt&gt; - Balance add\n"
-        "/deductbalance &lt;uid&gt; &lt;amt&gt; - Balance cut\n"
-        "/deluser &lt;uid&gt; - User delete\n"
-        "/ban &lt;uid&gt; - Reminders off\n"
-        "/unban &lt;uid&gt; - Reminders on\n"
-        "/userlist - Sabhi users list\n"
-        "/userinfo &lt;uid&gt; - User detail",
+        "👑 <b>ADMIN PANEL</b> 👑\n\n"
+        "📊 /stats — Total, Old & New users\n"
+        "📢 /broadcast &lt;msg&gt; — Sabko message\n"
+        "🔔 /setreminder &lt;msg&gt; — Auto reminder change\n"
+        "➕ /addbalance &lt;uid&gt; &lt;amt&gt; — Balance add\n"
+        "➖ /deductbalance &lt;uid&gt; &lt;amt&gt; — Balance cut\n"
+        "🗑 /deluser &lt;uid&gt; — User delete\n"
+        "🚫 /ban &lt;uid&gt; — Stop reminders\n"
+        "✅ /unban &lt;uid&gt; — Resume reminders\n"
+        "🧾 /userlist — All users list\n"
+        "🔍 /userinfo &lt;uid&gt; — User details",
         parse_mode="HTML"
     )
 
@@ -287,7 +334,12 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     today = datetime.now().strftime("%Y-%m-%d")
     new_today = sum(1 for u in users.values() if u.get("joined", "").startswith(today))
     await update.message.reply_text(
-        f"📊 <b>BOT STATS</b>\n\n👥 <b>Total:</b> {total}\n🟢 <b>Active:</b> {active}\n🔴 <b>Inactive:</b> {total-active}\n🆕 <b>New (Today):</b> {new_today}\n📅 <b>Old Users:</b> {total-new_today}",
+        f"📊 <b>BOT STATISTICS</b> 📊\n\n"
+        f"👥 <b>Total Users:</b> {total}\n"
+        f"🟢 <b>Active Users:</b> {active}\n"
+        f"🔴 <b>Inactive Users:</b> {total - active}\n\n"
+        f"🆕 <b>New Users (Today):</b> {new_today}\n"
+        f"📅 <b>Old Users:</b> {total - new_today}",
         parse_mode="HTML"
     )
 
@@ -346,7 +398,15 @@ async def user_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ Not found")
         return
     u = users[uid]
-    await update.message.reply_text(f"🔍 <b>USER INFO</b>\n\nID: <code>{uid}</code>\nName: {u.get('name')}\nBalance: ₹{u.get('balance',0)}\nJoined: {u.get('joined')}\nStatus: {'🟢' if bot_active.get(uid) else '🔴'}", parse_mode="HTML")
+    await update.message.reply_text(
+        f"🔍 <b>USER INFO</b>\n\n"
+        f"ID: <code>{uid}</code>\n"
+        f"Name: {u.get('name')}\n"
+        f"Balance: ₹{u.get('balance',0)}\n"
+        f"Joined: {u.get('joined')}\n"
+        f"Status: {'🟢 Active' if bot_active.get(uid) else '🔴 Inactive'}",
+        parse_mode="HTML"
+    )
 
 async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID or not context.args: return
@@ -366,7 +426,10 @@ async def auto_reminder(context: ContextTypes.DEFAULT_TYPE):
         try:
             await context.bot.send_message(
                 chat_id=int(uid), text=reminder_custom_text,
-                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🛒 SHOP NOW", callback_data="shop")], [InlineKeyboardButton("🔕 STOP", callback_data="stop_reminder")]]),
+                reply_markup=InlineKeyboardMarkup([
+                    [InlineKeyboardButton("🛒 SHOP NOW", callback_data="shop")],
+                    [InlineKeyboardButton("🔕 STOP REMINDER", callback_data="stop_reminder")]
+                ]),
                 parse_mode="HTML"
             )
         except Exception:
@@ -377,10 +440,13 @@ async def stop_reminder_callback(update: Update, context: ContextTypes.DEFAULT_T
     await query.answer()
     bot_active[str(query.from_user.id)] = False
     save_db()
-    await query.edit_message_text("🔴 <b>Reminders stopped.</b> /start to resume.", parse_mode="HTML")
+    await query.edit_message_text("🔴 <b>Reminders stopped.</b>\n/start to resume.", parse_mode="HTML")
 
 def main():
     load_db()
+    if not BOT_TOKEN:
+        print("❌ ERROR: BOT_TOKEN not set!")
+        return
     app = Application.builder().token(BOT_TOKEN).build()
     app.job_queue.run_repeating(auto_reminder, interval=REMINDER_INTERVAL * 60, first=60)
 
@@ -406,8 +472,11 @@ def main():
     app.add_handler(CallbackQueryHandler(confirm, pattern=r"^confirm$"))
     app.add_handler(CallbackQueryHandler(stop_reminder_callback, pattern=r"^stop_reminder$"))
     app.add_handler(CallbackQueryHandler(approve_reject, pattern=r"^(approve|reject)\|"))
+
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+
+    print("✅ Bot is running...")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__ == "__main__":
