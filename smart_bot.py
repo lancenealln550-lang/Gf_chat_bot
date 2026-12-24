@@ -12,10 +12,13 @@ API_ID = int(os.environ.get("API_ID", 34783446))
 API_HASH = os.environ.get("API_HASH", "c1da051b38797498a32805f762c36bd3")
 STRING_SESSION = os.environ.get("STRING_SESSION", "")
 SOURCE_CHANNEL = int(os.environ.get("SOURCE_CHANNEL", -1002402900208))
-TARGET_CHANNEL = int(os.environ.get("TARGET_CHANNEL", -1004311171030))
-DELETE_DELAY = int(os.environ.get("DELETE_DELAY", 40))   # 40 sec baad delete
-GAP_DELAY = int(os.environ.get("GAP_DELAY", 40))          # har batch ke baad 40 sec gap
-BATCH_SIZE = 14                                            # ek baar me 14 CC
+
+# Target bot username (Railway variable se bhi set kar sakte ho)
+TARGET_BOT = os.environ.get("TARGET_BOT", "@selene_upbot")
+
+# Delay settings: har 20 second me 1 CC
+DELETE_DELAY = int(os.environ.get("DELETE_DELAY", 20))
+GAP_DELAY = int(os.environ.get("GAP_DELAY", 20))
 
 # ===== BLOCK BINS =====
 BLOCK_BINS = {
@@ -45,62 +48,56 @@ cc_regex = re.compile(
     re.IGNORECASE
 )
 
-# Batch buffer
-cc_buffer = []
-batch_counter = 0
+# Queue for one-by-one sending
+cc_queue = asyncio.Queue()
+msg_counter = 0
 lock = asyncio.Lock()
-buffer_lock = asyncio.Lock()
 
 # ===== BOT STARTED MESSAGE =====
 async def send_startup_message():
     try:
         await client.send_message(
-            TARGET_CHANNEL,
+            TARGET_BOT,
             "🤖 Bot is working! 🚀\n\n✅ Successfully deployed on Railway\n✅ Monitoring source channel\n✅ Ready to forward CCs"
         )
-        print("✅ Startup message sent to target channel!")
+        print("✅ Startup message sent to target bot!")
     except Exception as e:
         print(f"⚠️ Could not send startup message: {e}")
 
-# ===== SEND BATCH =====
-async def send_batch():
-    global cc_buffer, batch_counter
-    async with buffer_lock:
-        if not cc_buffer:
-            return
-        batch = cc_buffer[:BATCH_SIZE]
-        cc_buffer = cc_buffer[BATCH_SIZE:]
+# ===== WORKER: SEND ONE BY ONE WITH 20s DELAY =====
+async def sender_worker():
+    global msg_counter
+    while True:
+        full_cc = await cc_queue.get()
+        try:
+            async with lock:
+                # Format: /we <CC>
+                text = f"/we {full_cc}"
+                msg = await client.send_message(TARGET_BOT, text)
+                msg_counter += 1
+                print(f"✅ SENT #{msg_counter}: {text}")
+                print(f"📦 Queue remaining: {cc_queue.qsize()}")
 
-    if not batch:
-        return
+                # 20 second baad delete
+                await asyncio.sleep(DELETE_DELAY)
+                await msg.delete()
+                print(f"🗑️ Deleted after {DELETE_DELAY}s")
 
-    # Top pe /mau aur fir line by line CC
-    text = "/mau\n" + "\n".join(batch)
+                # 20 second gap
+                await asyncio.sleep(GAP_DELAY)
+                print(f"⏳ Gap {GAP_DELAY}s complete. Next CC...")
 
-    try:
-        async with lock:
-            msg = await client.send_message(TARGET_CHANNEL, text)
-            batch_counter += 1
-            print(f"✅ SENT BATCH #{batch_counter} ({len(batch)} CCs)")
-            print(f"📄 Content:\n{text[:200]}...")
-
-            await asyncio.sleep(DELETE_DELAY)
-            await msg.delete()
-            print(f"🗑️ Batch deleted after {DELETE_DELAY}s")
-
-            await asyncio.sleep(GAP_DELAY)
-            print(f"⏳ Gap of {GAP_DELAY}s completed")
-
-    except FloodWaitError as e:
-        print(f"⏳ Flood wait: {e.seconds}s")
-        await asyncio.sleep(e.seconds + 5)
-    except Exception as e:
-        print(f"❌ Error sending batch: {e}")
+        except FloodWaitError as e:
+            print(f"⏳ Flood wait: {e.seconds}s")
+            await asyncio.sleep(e.seconds + 5)
+        except Exception as e:
+            print(f"❌ Error sending CC: {e}")
+        finally:
+            cc_queue.task_done()
 
 # ===== MESSAGE HANDLER =====
 @client.on(events.NewMessage(chats=SOURCE_CHANNEL))
 async def handler(event):
-    global cc_buffer
     if not event.text:
         return
 
@@ -136,23 +133,19 @@ async def handler(event):
                     print(f"♻️ Duplicate skipped")
                     continue
 
-                async with buffer_lock:
-                    posted.add(card_hash)
-                    with open(dup_file, "a") as f:
-                        f.write(card_hash + "\n")
-                    cc_buffer.append(full_cc)
-                    added += 1
-                    print(f"📦 Buffered: {full_cc[:10]}*** | Buffer size: {len(cc_buffer)}")
+                posted.add(card_hash)
+                with open(dup_file, "a") as f:
+                    f.write(card_hash + "\n")
 
-                # Agar buffer 14 ho gaya to turant batch send karo
-                if len(cc_buffer) >= BATCH_SIZE:
-                    await send_batch()
+                await cc_queue.put(full_cc)
+                added += 1
+                print(f"📦 Queued: {full_cc[:10]}*** | Queue size: {cc_queue.qsize()}")
 
         except Exception as e:
             print(f"❌ Processing error: {e}")
             continue
 
-    print(f"✅ Added {added} CCs to buffer. Current buffer: {len(cc_buffer)}/{BATCH_SIZE}")
+    print(f"✅ Added {added} CCs to queue. Queue size: {cc_queue.qsize()}")
 
 # ===== MAIN =====
 async def main():
@@ -181,12 +174,15 @@ async def main():
         print(f"⚠️ Source channel error: {e}")
 
     try:
-        await client.get_entity(TARGET_CHANNEL)
-        print(f"✅ Target channel accessible: {TARGET_CHANNEL}")
+        await client.get_entity(TARGET_BOT)
+        print(f"✅ Target bot accessible: {TARGET_BOT}")
     except Exception as e:
-        print(f"⚠️ Target channel error: {e}")
+        print(f"⚠️ Target bot error: {e}")
 
     await send_startup_message()
+
+    # Start sender worker (one-by-one with delay)
+    asyncio.create_task(sender_worker())
 
     print("=" * 50)
     print("🤖 BOT IS RUNNING!")
