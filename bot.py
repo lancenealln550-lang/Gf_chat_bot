@@ -221,7 +221,8 @@ async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("🔙 BACK TO DETAIL", callback_data=f"detail|{idx}")],
         [InlineKeyboardButton("💳 CONTINUE PAYMENT", callback_data=f"buy|{idx}")],
     ])
-    await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML", disable_web_page_preview=True)async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML", disable_web_page_preview=True)
+    async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     user = query.from_user
