@@ -1,4 +1,4 @@
-STORErt logging
+import logging
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -17,9 +17,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cfg.save_db()
     data = cfg.get_user(user.id, user.first_name)
     text = (
-        f"🏪 <b>FREE FIRE PANNEL STOREE</b> 🏪\n\n"
-        f"💎 <b>Premium Pannel Antiben </b>\n"
-        f"🔒 <b>100% Antiben Pannel Main Id Sef </b>\n"
+        f"🏪 <b>FREE FIRE PANNEL STORE</b> 🏪\n\n"
+        f"💎 <b>Premium Pannel Antiben</b>\n"
+        f"🔒 <b>100% Antiben Pannel Main Id Safe</b>\n"
         f"🛡️ <b>Safe & Trusted</b>\n\n"
         f"━━━━━━━━━━━━━━━━━\n"
         f"👤 <b>Name:</b> {data['name']}\n"
@@ -61,7 +61,7 @@ async def home(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def shop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    text = "🛍️ <b>SELECT YOUR PANNEL </b> 🛍️\n\n👇 <b>Choose a pack below:</b>"
+    text = "🛍️ <b>SELECT YOUR PANNEL</b> 🛍️\n\n👇 <b>Choose a pack below:</b>"
     try:
         await query.edit_message_text(text, reply_markup=cfg.shop_keyboard(), parse_mode="HTML")
     except Exception:
@@ -121,7 +121,6 @@ async def buy(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     await context.bot.send_photo(chat_id=user.id, photo=qr_buf, caption=caption, reply_markup=cfg.product_keyboard(cat_idx), parse_mode="HTML")
 
-# ✅ UPDATED DEMO FUNCTION (No Buttons)
 async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
