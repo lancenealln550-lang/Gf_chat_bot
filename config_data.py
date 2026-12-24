@@ -16,7 +16,7 @@ REMINDER_INTERVAL = int(os.getenv("REMINDER_INTERVAL", "5"))
 # 🎮 MAIN 10 PRODUCT BUTTONS (Naam baad mein change kar sakte hain)
 # Format: (Button Name, Demo Video Link)
 MAIN_CATEGORIES = [
-    ("🔥 Category 1", "https://youtu.be/VIDEO_LINK_1"),
+    ("🔥 H4X ROOT PANNEL (Anti Ben )", "https://youtu.be/VIDEO_LINK_1"),
     ("💎 Category 2", "https://youtu.be/VIDEO_LINK_2"),
     ("⚡ Category 3", "https://youtu.be/VIDEO_LINK_3"),
     ("🎁 Category 4", "https://youtu.be/VIDEO_LINK_4"),
