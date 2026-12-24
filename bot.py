@@ -1,4 +1,4 @@
-import logging
+STORErt logging
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -17,9 +17,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cfg.save_db()
     data = cfg.get_user(user.id, user.first_name)
     text = (
-        f"🏪 <b>FREE FIRE STORE</b> 🏪\n\n"
-        f"💎 <b>Premium Games Key</b>\n"
-        f"🔒 <b>100% Secure Payment</b>\n"
+        f"🏪 <b>FREE FIRE PANNEL STOREE</b> 🏪\n\n"
+        f"💎 <b>Premium Pannel Antiben </b>\n"
+        f"🔒 <b>100% Antiben Pannel Main Id Sef </b>\n"
         f"🛡️ <b>Safe & Trusted</b>\n\n"
         f"━━━━━━━━━━━━━━━━━\n"
         f"👤 <b>Name:</b> {data['name']}\n"
