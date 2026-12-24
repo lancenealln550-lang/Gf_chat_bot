@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler,
@@ -60,47 +61,57 @@ async def home(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def shop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    text = "🛍️ <b>SELECT YOUR PRODUCT</b> 🛍️\n\n👇 <b>Choose a pack below:</b>"
+    text = "🛍️ <b>SELECT YOUR CATEGORY</b> 🛍️\n\n👇 <b>Choose a pack below:</b>"
     try:
         await query.edit_message_text(text, reply_markup=cfg.shop_keyboard(), parse_mode="HTML")
     except Exception:
         await context.bot.send_message(chat_id=query.from_user.id, text=text, reply_markup=cfg.shop_keyboard(), parse_mode="HTML")
 
-async def product_detail(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     try:
-        idx = int(query.data.split("|")[1])
-        name, price, video, details = cfg.PRODUCTS[idx]
+        cat_idx = int(query.data.split("|")[1])
+        cat_name, _ = cfg.MAIN_CATEGORIES[cat_idx]
     except (ValueError, IndexError):
         return
     text = (
-        f"📦 <b>PRODUCT DETAILS</b> 📦\n\n"
-        f"🔹 <b>Name:</b> {name}\n"
-        f"💰 <b>Price:</b> ₹{price}\n\n"
-        f"📋 <b>Full Details:</b>\n{details}\n\n"
-        f"🎬 <i>Demo video dekhne ke liye niche button dabayein</i>"
+        f"📦 <b>{cat_name}</b>\n\n"
+        f"⏳ <b>Select Duration / Plan:</b>\n"
+        f"👇 Niche se apna plan choose karein:"
     )
     try:
-        await query.edit_message_text(text, reply_markup=cfg.detail_keyboard(idx), parse_mode="HTML")
+        await query.edit_message_text(text, reply_markup=cfg.duration_keyboard(cat_idx), parse_mode="HTML")
     except Exception:
-        await context.bot.send_message(chat_id=query.from_user.id, text=text, reply_markup=cfg.detail_keyboard(idx), parse_mode="HTML")
+        await context.bot.send_message(chat_id=query.from_user.id, text=text, reply_markup=cfg.duration_keyboard(cat_idx), parse_mode="HTML")
 
 async def buy(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     try:
-        idx = int(query.data.split("|")[1])
-        name, price, video, details = cfg.PRODUCTS[idx]
+        parts = query.data.split("|")
+        cat_idx = int(parts[1])
+        dur_idx = int(parts[2])
+        cat_name, _ = cfg.MAIN_CATEGORIES[cat_idx]
+        dur_name, price, details = cfg.DURATIONS[dur_idx]
     except (ValueError, IndexError):
         return
+
     user = query.from_user
-    cfg.pending[user.id] = {"product": name, "price": price, "index": idx, "state": "waiting_confirm"}
+    cfg.pending[user.id] = {
+        "product": f"{cat_name} ({dur_name})",
+        "price": price,
+        "cat_idx": cat_idx,
+        "dur_idx": dur_idx,
+        "state": "waiting_confirm"
+    }
     qr_buf = cfg.make_qr(price)
     caption = (
-        f"📦 <b>Product:</b> {name}\n"
+        f"📦 <b>Product:</b> {cat_name}\n"
+        f"⏳ <b>Plan:</b> {dur_name}\n"
         f"💰 <b>Price:</b> ₹{price}\n\n"
-        f"📱 <b>Scan this QR to pay ₹{price}:</b>\n\n"
+        f"📋 <b>Details:</b>\n{details}\n\n"
+        f"📱 <b>Scan this QR to pay ₹{price}:</b>\n"
         f"💳 <b>UPI ID:</b> <code>{cfg.UPI_ID}</code>\n\n"
         f"⚠️ <i>Payment ke baad niche CONFIRM PAYMENT dabayein</i>"
     )
@@ -108,26 +119,26 @@ async def buy(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.delete()
     except Exception:
         pass
-    await context.bot.send_photo(chat_id=user.id, photo=qr_buf, caption=caption, reply_markup=cfg.product_keyboard(idx), parse_mode="HTML")
+    await context.bot.send_photo(chat_id=user.id, photo=qr_buf, caption=caption, reply_markup=cfg.product_keyboard(cat_idx), parse_mode="HTML")
 
 async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     try:
-        idx = int(query.data.split("|")[1])
-        name, price, video, _ = cfg.PRODUCTS[idx]
+        cat_idx = int(query.data.split("|")[1])
+        cat_name, video = cfg.MAIN_CATEGORIES[cat_idx]
     except (ValueError, IndexError):
         return
     text = (
         f"🎬 <b>DEMO VIDEO</b> 🎬\n\n"
-        f"📦 <b>Product:</b> {name}\n"
-        f"💰 <b>Price:</b> ₹{price}\n\n"
-        f"🔗 <b>Video Link:</b>\n{video}"
+        f"📦 <b>Category:</b> {cat_name}\n\n"
+        f"🔗 <b>Video Link:</b>\n{video}\n\n"
+        f"👆 <i>Video dekhne ke liye button dabayein</i>"
     )
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton("🎬 OPEN VIDEO", url=video)],
-        [InlineKeyboardButton("🔙 BACK TO DETAIL", callback_data=f"detail|{idx}")],
-        [InlineKeyboardButton("💳 CONTINUE PAYMENT", callback_data=f"buy|{idx}")],
+        [InlineKeyboardButton("🔙 BACK TO PLANS", callback_data=f"cat|{cat_idx}")],
+        [InlineKeyboardButton("🛒 BACK TO SHOP", callback_data="shop")],
     ])
     await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -241,7 +252,6 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != cfg.ADMIN_ID: return
     total = len(cfg.users)
     active = sum(1 for v in cfg.bot_active.values() if v)
-    from datetime import datetime
     today = datetime.now().strftime("%Y-%m-%d")
     new_today = sum(1 for u in cfg.users.values() if u.get("joined", "").startswith(today))
     await update.message.reply_text(
@@ -376,7 +386,7 @@ def main():
 
     app.add_handler(CallbackQueryHandler(home, pattern=r"^home$"))
     app.add_handler(CallbackQueryHandler(shop, pattern=r"^shop$"))
-    app.add_handler(CallbackQueryHandler(product_detail, pattern=r"^detail\|"))
+    app.add_handler(CallbackQueryHandler(category_selected, pattern=r"^cat\|"))
     app.add_handler(CallbackQueryHandler(buy, pattern=r"^buy\|"))
     app.add_handler(CallbackQueryHandler(demo, pattern=r"^demo\|"))
     app.add_handler(CallbackQueryHandler(confirm, pattern=r"^confirm$"))
