@@ -61,7 +61,7 @@ async def home(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def shop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    text = "🛍️ <b>SELECT YOUR CATEGORY</b> 🛍️\n\n👇 <b>Choose a pack below:</b>"
+    text = "🛍️ <b>SELECT YOUR PANNEL </b> 🛍️\n\n👇 <b>Choose a pack below:</b>"
     try:
         await query.edit_message_text(text, reply_markup=cfg.shop_keyboard(), parse_mode="HTML")
     except Exception:
@@ -78,7 +78,7 @@ async def category_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"📦 <b>{cat_name}</b>\n\n"
         f"⏳ <b>Select Duration / Plan:</b>\n"
-        f"👇 Niche se apna plan choose karein:"
+        f"👇 Kitne Ghante Ya Din Chuse Kren :"
     )
     try:
         await query.edit_message_text(text, reply_markup=cfg.duration_keyboard(cat_idx), parse_mode="HTML")
