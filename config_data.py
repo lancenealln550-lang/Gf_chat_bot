@@ -33,10 +33,10 @@ DURATIONS = [
     ("⏳ 12 Hours", 99, "⏳ Duration: 12 Hours\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
     ("📅 1 Day", 150, "⏳ Duration: 24 Hours (1 Day)\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
     ("📅 3 Days", 300, "⏳ Duration: 3 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
-    ("📅 7 Days", 600, "⏳ Duration: 7 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
-    ("📅 15 Days", 900, "⏳ Duration: 15 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
-    ("📅 20 Days", 1200, "⏳ Duration: 20 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
-    ("👑 1 Month", 1500, "⏳ Duration: 1 Month (30 Days)\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
+    ("📅 7 Days", 400, "⏳ Duration: 7 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
+    ("📅 15 Days", 600, "⏳ Duration: 15 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
+    ("📅 20 Days", 800, "⏳ Duration: 20 Days\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
+    ("👑 1 Month", 1000, "⏳ Duration: 1 Month (30 Days)\n🎮 Works On: Free Fire\n🛡️ Anti-Ban\n🔓 Anti-Blacklist\n📱 All Devices Supported\n⚡ Smooth Performance\n🔒 100% Safe & Trusted"),
 ]
 
 DB_FILE = os.getenv("DB_FILE", "users.json")
