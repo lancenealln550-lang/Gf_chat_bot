@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+posted_cc.txt
+users.json
+*.log
+*.session
