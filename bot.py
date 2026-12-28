@@ -1,20 +1,25 @@
+import os
 import time
 import asyncio
 import logging
 import httpx
+from aiohttp import web
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.request import HTTPXRequest
-from telegram.error import RetryAfter, Forbidden, BadRequest, TimedOut
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler,
     MessageHandler, filters, ContextTypes
 )
 from config import (
-    BOT_TOKEN, UPI_ID, CHANNEL_ID, ADMIN_ID, PROOF_LINK, DELIVERY_LINK,
-    IMG1_URL, IMG2_URL, PLANS, HOW_TO_BUY_TEXT,
-    PROOF_CHANNEL_ID, BOT_START_LINK,
-    LAST_CB, TRACKED_MSGS, PENDING_PHOTO, PENDING_NAME, PENDING_AMOUNT, PENDING_PKG,
+    BOT_TOKEN, UPI_ID, CHANNEL_ID, ADMIN_ID, DELIVERY_LINK,
+    PROOF_CHANNEL_ID, BOT_START_LINK, PLANS, HOW_TO_BUY_TEXT,
+    LAST_CB, TRACKED_MSGS, PENDING_PHOTO, PENDING_NAME, PENDING_AMOUNT, PENDING_PKG, PENDING_TS,
     track_msg, generate_qr, db_query, db_execute
+)
+from helpers import (
+    safe_send_message, safe_send_photo, safe_delete,
+    delete_all_tracked, send_plan_list, send_start_content,
+    send_plan_detail, build_plans_keyboard, broadcast_locked
 )
 
 logging.basicConfig(
@@ -23,165 +28,32 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-BATCH_SIZE = 15
-BATCH_SLEEP = 0.8
-BROADCAST_LOCK = asyncio.Lock()
-_IMG_CACHE = {}
+_BG_TASKS = set()
+_HEALTH_RUNNER = None
 
 
-# ==================================================================
-#  SAFE SEND HELPERS (no nested try/except, clean indentation)
-# ==================================================================
-async def safe_send_message(context, chat_id, **kwargs):
-    for attempt in range(2):
-        try:
-            return await context.bot.send_message(chat_id=chat_id, **kwargs)
-        except RetryAfter as e:
-            if attempt == 0:
-                await asyncio.sleep(float(e.retry_after) + 1)
-                continue
-            return None
-        except (Forbidden, BadRequest, TimedOut):
-            return None
-        except Exception as e:
-            logger.debug(f"send_message fail {chat_id}: {e}")
-            return None
-    return None
+async def start_health_server():
+    global _HEALTH_RUNNER
+    async def health(request):
+        return web.Response(text="OK")
+    web_app = web.Application()
+    web_app.router.add_get("/", health)
+    web_app.router.add_get("/health", health)
+    _HEALTH_RUNNER = web.AppRunner(web_app)
+    await _HEALTH_RUNNER.setup()
+    port = int(os.environ.get("PORT", "8080"))
+    site = web.TCPSite(_HEALTH_RUNNER, "0.0.0.0", port)
+    await site.start()
+    logger.info(f"Health server running on port {port}")
 
 
-async def safe_send_photo(context, chat_id, **kwargs):
-    for attempt in range(2):
-        try:
-            return await context.bot.send_photo(chat_id=chat_id, **kwargs)
-        except RetryAfter as e:
-            if attempt == 0:
-                await asyncio.sleep(float(e.retry_after) + 1)
-                continue
-            return None
-        except (Forbidden, BadRequest, TimedOut):
-            return None
-        except Exception as e:
-            logger.debug(f"send_photo fail {chat_id}: {e}")
-            return None
-    return None
+def spawn_task(coro):
+    task = asyncio.create_task(coro)
+    _BG_TASKS.add(task)
+    task.add_done_callback(lambda t: _BG_TASKS.discard(t))
+    return task
 
 
-async def safe_delete(context, chat_id, msg_id):
-    try:
-        await context.bot.delete_message(chat_id=chat_id, message_id=msg_id)
-    except Exception:
-        pass
-
-
-async def delete_all_tracked(user_id, context):
-    msgs = TRACKED_MSGS.pop(user_id, [])
-    for chat_id, msg_id, _ in msgs:
-        await safe_delete(context, chat_id, msg_id)
-
-
-# ==================================================================
-#  IMAGE SEND WITH file_id CACHE
-# ==================================================================
-async def send_cached_image(context, chat_id, key, url):
-    file_id = _IMG_CACHE.get(key)
-    if file_id:
-        try:
-            m = await context.bot.send_photo(chat_id=chat_id, photo=file_id)
-            track_msg(chat_id, chat_id, m.message_id)
-            return m
-        except Exception:
-            _IMG_CACHE.pop(key, None)
-
-    try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            r = await client.get(url)
-            r.raise_for_status()
-            m = await context.bot.send_photo(chat_id=chat_id, photo=r.content)
-            try:
-                _IMG_CACHE[key] = m.photo[-1].file_id
-            except Exception:
-                pass
-            track_msg(chat_id, chat_id, m.message_id)
-            return m
-    except Exception as e:
-        logger.warning(f"Image load failed ({key}): {e}")
-        return None
-
-
-# ==================================================================
-#  KEYBOARDS
-# ==================================================================
-def build_plans_keyboard():
-    keyboard = []
-    for idx, plan in enumerate(PLANS):
-        keyboard.append([InlineKeyboardButton(
-            f"{plan['name']} (₹{plan['price']})",
-            callback_data=f"plan|{idx}"
-        )])
-    keyboard.append([
-        InlineKeyboardButton("📖 How to Buy", callback_data="howtobuy"),
-        InlineKeyboardButton("🆘 Support", callback_data="support")
-    ])
-    keyboard.append([InlineKeyboardButton("📸 PROOF", url=PROOF_LINK)])
-    return keyboard
-
-
-# ==================================================================
-#  UI SCREENS
-# ==================================================================
-async def send_plan_list(chat_id, first_name, context):
-    text = (
-        f"🎬 <b> 🥇 𝐏𝐑𝐄𝐌𝐈𝐔𝐌  𝐂𝐎𝐋𝐋𝐄𝐂𝐓𝐈𝐎𝐍  😋</b>\n"
-        f"📦 <b>𝟭 𝗟𝗮𝗸𝗵+ 𝘃𝗶𝗱𝗲𝗼𝘀 𝐀𝐕𝐀𝐈𝐋𝐀𝐁𝐋𝐄 </b>\n"
-        f"🔥 <b>𝘽𝙪𝙮 𝘼𝙣𝙙 𝙀𝙣𝙟𝙤𝙮 𝙒𝙖𝙩𝙘𝙝 𝙉𝙤𝙬</b>\n\n"
-        f"👋 Hello <b>{first_name}</b>\n\n"
-        f"👇 <b>Choose a Plan Below</b> 👇\n"
-        f"💥 💥 💥"
-    )
-    msg = await safe_send_message(
-        context, chat_id,
-        text=text,
-        reply_markup=InlineKeyboardMarkup(build_plans_keyboard()),
-        parse_mode="HTML"
-    )
-    if msg:
-        track_msg(chat_id, chat_id, msg.message_id)
-    return msg
-
-
-async def send_start_content(chat_id, first_name, context):
-    await send_cached_image(context, chat_id, "img1", IMG1_URL)
-    await send_cached_image(context, chat_id, "img2", IMG2_URL)
-    await send_plan_list(chat_id, first_name, context)
-
-
-async def send_plan_detail(chat_id, idx, context):
-    plan = PLANS[idx]
-    text = (
-        f"━━━━━━━━━━━━━━━\n"
-        f"✨ <b>{plan['name']}</b> ✨\n"
-        f"━━━━━━━━━━━━━━━\n"
-        f"📌 {plan['desc']}\n"
-        f"💰 Price: <b>₹{plan['price']}</b>\n"
-        f"━━━━━━━━━━━━━━━\n\n"
-        f"⬇️ <b>Neeche tap karke pay karein aur turant apna ID paayein!</b>"
-    )
-    kb = [
-        [InlineKeyboardButton("💳 Pay Now • Secure UPI", callback_data=f"pay|{idx}")],
-        [InlineKeyboardButton("🔙 Back", callback_data="mainmenu")]
-    ]
-    msg = await safe_send_message(
-        context, chat_id, text=text,
-        reply_markup=InlineKeyboardMarkup(kb), parse_mode="HTML"
-    )
-    if msg:
-        track_msg(chat_id, chat_id, msg.message_id)
-    return msg
-
-
-# ==================================================================
-#  HANDLERS
-# ==================================================================
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     first_name = user.first_name or "User"
@@ -343,6 +215,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         PENDING_NAME[user.id] = user.first_name or "User"
         PENDING_AMOUNT[user.id] = amount
         PENDING_PKG[user.id] = pkg
+        PENDING_TS[user.id] = time.time()
 
         caption = (
             f"🆕 <b>New Payment Verification Request</b>\n\n"
@@ -370,67 +243,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["awaiting_screenshot"] = False
 
 
-# ==================================================================
-#  BROADCAST ENGINE
-# ==================================================================
-async def broadcast_one(context, uid, caption, kb, photo_id):
-    if photo_id:
-        msg = await safe_send_photo(
-            context, uid, photo=photo_id, caption=caption,
-            reply_markup=kb, parse_mode="HTML"
-        )
-        if msg:
-            track_msg(uid, uid, msg.message_id)
-            return True
-
-    msg = await safe_send_message(
-        context, uid, text=caption,
-        reply_markup=kb, parse_mode="HTML"
-    )
-    if msg:
-        track_msg(uid, uid, msg.message_id)
-        return True
-    return False
-
-
-async def broadcast_to_users(context, users, caption, kb, photo_id=None):
-    if not users:
-        return 0, 0
-    success = 0
-    failed = 0
-    for i in range(0, len(users), BATCH_SIZE):
-        batch = users[i:i + BATCH_SIZE]
-        results = await asyncio.gather(
-            *[broadcast_one(context, uid, caption, kb, photo_id) for (uid,) in batch],
-            return_exceptions=True
-        )
-        for r in results:
-            if r is True:
-                success += 1
-            else:
-                failed += 1
-        await asyncio.sleep(BATCH_SLEEP)
-    return success, failed
-
-
-async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broadcast"):
-    async with BROADCAST_LOCK:
-        logger.info(f"[{tag}] starting: {len(users)} users")
-        s, f = await broadcast_to_users(context, users, caption, kb, photo_id)
-        logger.info(f"[{tag}] done: {s} ok, {f} fail")
-        return s, f
-
-
-# ==================================================================
-#  ADMIN APPROVE / REJECT
-# ==================================================================
 async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
-
     if query.from_user.id != ADMIN_ID:
         await query.answer("⛔ Aap admin nahi hain!", show_alert=True)
         return
+    await query.answer()
 
     parts = query.data.split("|")
     action = parts[0]
@@ -473,7 +291,6 @@ async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
         buyer_name = PENDING_NAME.get(user_id, "User")
         pkg = PENDING_PKG.get(user_id, "")
 
-        # Proof channel ko bhejo (sirf "Abhi Kharide" button)
         proof_kb = InlineKeyboardMarkup([[
             InlineKeyboardButton("🛍️ अभी खरीदें", url=BOT_START_LINK)
         ]])
@@ -499,7 +316,6 @@ async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup=proof_kb, parse_mode="HTML"
             )
 
-        # Saare users ko broadcast (background task)
         notif_caption = (
             f"🎉 <b>अभी-अभी एक यूज़र ने सर्विस खरीदी है!</b>\n\n"
             f"👤 <b>Buyer:</b> {buyer_name}\n"
@@ -510,7 +326,7 @@ async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         broadcast_kb = InlineKeyboardMarkup(build_plans_keyboard())
         users = db_query("SELECT user_id FROM users")
-        context.application.create_task(
+        spawn_task(
             broadcast_locked(
                 context, users, notif_caption, broadcast_kb, photo_id,
                 tag="approve-broadcast"
@@ -521,6 +337,7 @@ async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
         PENDING_NAME.pop(user_id, None)
         PENDING_AMOUNT.pop(user_id, None)
         PENDING_PKG.pop(user_id, None)
+        PENDING_TS.pop(user_id, None)
 
     elif action == "reject":
         await safe_send_message(
@@ -544,7 +361,189 @@ async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
         PENDING_NAME.pop(user_id, None)
         PENDING_AMOUNT.pop(user_id, None)
         PENDING_PKG.pop(user_id, None)
+        PENDING_TS.pop(user_id, None)
 
 
-# ==================================================================
-#  ADMIN CO                
+async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ Ye command sirf admin ke liye hai.")
+        return
+    rows = db_query(
+        "SELECT user_id, first_name, username, started_at FROM users ORDER BY started_at DESC"
+    )
+    if not rows:
+        await update.message.reply_text("Abhi tak koi user ne start nahi kiya.")
+        return
+    text = f"📊 <b>Total Users: {len(rows)}</b>\n\n"
+    for i, (uid, name, uname, ts) in enumerate(rows[:50], 1):
+        text += f"{i}. {name} | @{uname or 'N/A'} | <code>{uid}</code>\n"
+    if len(rows) > 50:
+        text += f"\n... aur {len(rows) - 50} users"
+    await update.message.reply_text(text, parse_mode="HTML")
+
+
+async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ Ye command sirf admin ke liye hai.")
+        return
+    if not context.args:
+        await update.message.reply_text("Usage: /broadcast आपका मैसेज")
+        return
+    msg_text = " ".join(context.args)
+    users = db_query("SELECT user_id FROM users")
+    await update.message.reply_text(f"⏳ Broadcasting to {len(users)} users...")
+    s, f = await broadcast_locked(context, users, msg_text, None, None, tag="admin-broadcast")
+    await update.message.reply_text(f"✅ Broadcast done!\nSuccess: {s}\nFailed: {f}")
+
+
+async def reply_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    parts = update.message.text.split(" ", 1)
+    cmd = parts[0][1:]
+    if not cmd.isdigit():
+        return
+    if len(parts) < 2:
+        await update.message.reply_text("Usage: /user_id आपका मैसेज")
+        return
+    target_id = int(cmd)
+    message = parts[1]
+    r = await safe_send_message(context, target_id, text=message)
+    if r:
+        await update.message.reply_text("✅ मैसेज भेज दिया गया।")
+    else:
+        await update.message.reply_text("❌ मैसेज नहीं भेजा जा सका (user ne block kiya ho sakta hai).")
+
+
+async def periodic_broadcast(context: ContextTypes.DEFAULT_TYPE):
+    users = db_query("SELECT user_id FROM users")
+    if not users:
+        return
+    text = (
+        "🎬 <b>NEW 1 LAKH MORE VIDEO PACK ADD</b>\n"
+        "━━━━━━━━━━━━━━━\n\n"
+        "🔥 <b>WATCH NOW</b>\n"
+        "Mom • Son • Brother • Sister\n"
+        "📸 Camera Rip • HD Quality\n"
+        "🌈 Gay • And More Video Pack Add\n\n"
+        "👇 <b>TRY NOW</b>"
+    )
+    kb = InlineKeyboardMarkup([[
+        InlineKeyboardButton("🛍️ Shop Now", callback_data="shop_now")
+    ]])
+    await broadcast_locked(context, users, text, kb, None, tag="periodic-broadcast")
+
+
+async def cleanup_old_msgs(context: ContextTypes.DEFAULT_TYPE):
+    now = time.time()
+    cutoff = now - 480
+    for uid in list(TRACKED_MSGS.keys()):
+        msgs = TRACKED_MSGS.get(uid, [])
+        keep = []
+        for chat_id, msg_id, ts in msgs:
+            if ts < cutoff:
+                await safe_delete(context, chat_id, msg_id)
+            else:
+                keep.append((chat_id, msg_id, ts))
+        if keep:
+            TRACKED_MSGS[uid] = keep
+        else:
+            TRACKED_MSGS.pop(uid, None)
+    for uid in list(LAST_CB.keys()):
+        entry = LAST_CB.get(uid)
+        if entry and now - entry[1] > 300:
+            LAST_CB.pop(uid, None)
+    for uid in list(PENDING_TS.keys()):
+        if now - PENDING_TS[uid] > 3600:
+            PENDING_TS.pop(uid, None)
+            PENDING_PHOTO.pop(uid, None)
+            PENDING_NAME.pop(uid, None)
+            PENDING_AMOUNT.pop(uid, None)
+            PENDING_PKG.pop(uid, None)
+
+
+async def health_check(context: ContextTypes.DEFAULT_TYPE):
+    r = db_query("SELECT COUNT(*) FROM users")
+    total = r[0][0] if r else 0
+    logger.info(
+        f"❤ Health: users={total}, "
+        f"tracked_lists={len(TRACKED_MSGS)}, "
+        f"last_cb={len(LAST_CB)}, "
+        f"pending={len(PENDING_PHOTO)}"
+    )
+
+
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
+    logger.error("Exception while handling update:", exc_info=context.error)
+
+
+async def post_init(application: Application):
+    await start_health_server()
+
+
+def main():
+    if not BOT_TOKEN:
+        raise RuntimeError("BOT_TOKEN missing in Railway Variables!")
+
+    request = HTTPXRequest(
+        connection_pool_size=16,
+        connect_timeout=30.0,
+        read_timeout=30.0,
+        write_timeout=30.0,
+        pool_timeout=10.0,
+        httpx_kwargs={
+            "limits": httpx.Limits(
+                max_connections=40,
+                max_keepalive_connections=20,
+                keepalive_expiry=30.0,
+            )
+        },
+    )
+
+    app = (
+        Application.builder()
+        .token(BOT_TOKEN)
+        .request(request)
+        .post_init(post_init)
+        .concurrent_updates(64)
+        .build()
+    )
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("users", users_command))
+    app.add_handler(CommandHandler("broadcast", broadcast_command))
+
+    app.add_handler(MessageHandler(
+        filters.TEXT & filters.User(ADMIN_ID) & filters.Regex(r"^/\d+ "),
+        reply_to_user
+    ))
+    app.add_handler(CallbackQueryHandler(
+        button_callback,
+        pattern=r"^(plan\||pay\||ver\||mainmenu|howtobuy|support|shop_now|see_now)"
+    ))
+    app.add_handler(CallbackQueryHandler(
+        admin_action,
+        pattern=r"^(approve\||reject\||reply_user\|)"
+    ))
+    app.add_handler(MessageHandler(filters.PHOTO | filters.TEXT, handle_message))
+    app.add_error_handler(error_handler)
+
+    app.job_queue.run_repeating(
+        periodic_broadcast, interval=2 * 60 * 60, first=60,
+        max_instances=1, name="periodic_broadcast"
+    )
+    app.job_queue.run_repeating(
+        cleanup_old_msgs, interval=120, first=120,
+        max_instances=1, name="cleanup_old_msgs"
+    )
+    app.job_queue.run_repeating(
+        health_check, interval=60 * 60, first=60,
+        max_instances=1, name="health_check"
+    )
+
+    logger.info("Bot chal raha hai...")
+    app.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    main()
