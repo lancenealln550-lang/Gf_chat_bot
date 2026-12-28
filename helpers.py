@@ -16,6 +16,14 @@ BATCH_SIZE = 10
 BATCH_SLEEP = 1.0
 BROADCAST_LOCK = asyncio.Lock()
 _IMG_CACHE = {}
+_BG_TASKS = set()
+
+
+def spawn_task(coro):
+    task = asyncio.create_task(coro)
+    _BG_TASKS.add(task)
+    task.add_done_callback(lambda t: _BG_TASKS.discard(t))
+    return task
 
 
 async def safe_send_message(context, chat_id, **kwargs):
@@ -68,7 +76,6 @@ async def delete_all_tracked(user_id, context):
 
 
 async def send_cached_image(context, chat_id, filename, url):
-    # 1) Local images folder se instant bhejo
     local_path = os.path.join("images", filename)
     if os.path.exists(local_path):
         try:
@@ -77,9 +84,8 @@ async def send_cached_image(context, chat_id, filename, url):
                 track_msg(chat_id, chat_id, m.message_id)
                 return m
         except Exception as e:
-            logger.error(f"Local image send fail {filename}: {e}")
+            logger.error(f"Local image fail {filename}: {e}")
 
-    # 2) Fallback: URL se download
     file_id = _IMG_CACHE.get(filename)
     if file_id:
         try:
@@ -94,10 +100,7 @@ async def send_cached_image(context, chat_id, filename, url):
             r = await client.get(url)
             r.raise_for_status()
             m = await context.bot.send_photo(chat_id=chat_id, photo=r.content)
-            try:
-                _IMG_CACHE[filename] = m.photo[-1].file_id
-            except Exception:
-                pass
+            _IMG_CACHE[filename] = m.photo[-1].file_id
             track_msg(chat_id, chat_id, m.message_id)
             return m
     except Exception as e:
@@ -109,8 +112,7 @@ def build_plans_keyboard():
     keyboard = []
     for idx, plan in enumerate(PLANS):
         keyboard.append([InlineKeyboardButton(
-            f"{plan['name']} (₹{plan['price']})",
-            callback_data=f"plan|{idx}"
+            f"{plan['name']} (₹{plan['price']})", callback_data=f"plan|{idx}"
         )])
     keyboard.append([
         InlineKeyboardButton("📖 How to Buy", callback_data="howtobuy"),
@@ -126,8 +128,7 @@ async def send_plan_list(chat_id, first_name, context):
         f"📦 <b>𝟭 𝗟𝗮𝗸𝗵+ 𝘃𝗶𝗱𝗲𝗼𝘀 𝐀𝐕𝐀𝐈𝐋𝐀𝐁𝐋𝐄 </b>\n"
         f"🔥 <b>𝘽𝙪𝙮 𝘼𝙣𝙙 𝙀𝙣𝙟𝙤𝙮 𝙒𝙖𝙩𝙘𝙝 𝙉𝙤𝙬</b>\n\n"
         f"👋 Hello <b>{first_name}</b>\n\n"
-        f"👇 <b>Choose a Plan Below</b> 👇\n"
-        f"💥 💥 💥"
+        f"👇 <b>Choose a Plan Below</b> 👇\n💥 💥 💥"
     )
     msg = await safe_send_message(
         context, chat_id, text=text,
@@ -154,7 +155,7 @@ async def send_plan_detail(chat_id, idx, context):
         f"📌 {plan['desc']}\n"
         f"💰 Price: <b>₹{plan['price']}</b>\n"
         f"━━━━━━━━━━━━━━━\n\n"
-        f"⬇️ <b>Neeche tap karke pay karein aur turant apna ID paayein!</b>"
+        f"⬇️ <b>Neeche tap karke pay karein!</b>"
     )
     kb = [
         [InlineKeyboardButton("💳 Pay Now • Secure UPI", callback_data=f"pay|{idx}")],
@@ -178,7 +179,6 @@ async def broadcast_one(context, uid, caption, kb, photo_id):
         if msg:
             track_msg(uid, uid, msg.message_id)
             return True
-
     msg = await safe_send_message(
         context, uid, text=caption,
         reply_markup=kb, parse_mode="HTML"
@@ -189,29 +189,23 @@ async def broadcast_one(context, uid, caption, kb, photo_id):
     return False
 
 
-async def broadcast_to_users(context, users, caption, kb, photo_id=None):
+async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broadcast"):
     if not users:
         return 0, 0
-    success = 0
-    failed = 0
-    for i in range(0, len(users), BATCH_SIZE):
-        batch = users[i:i + BATCH_SIZE]
-        results = await asyncio.gather(
-            *[broadcast_one(context, uid, caption, kb, photo_id) for (uid,) in batch],
-            return_exceptions=True
-        )
-        for r in results:
-            if r is True:
-                success += 1
-            else:
-                failed += 1
-        await asyncio.sleep(BATCH_SLEEP)
-    return success, failed
-
-
-async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broadcast"):
     async with BROADCAST_LOCK:
-        logger.info(f"[{tag}] starting: {len(users)} users")
-        s, f = await broadcast_to_users(context, users, caption, kb, photo_id)
-        logger.info(f"[{tag}] done: {s} ok, {f} fail")
-        return s, f
+        logger.info(f"[{tag}] start: {len(users)} users")
+        success = failed = 0
+        for i in range(0, len(users), BATCH_SIZE):
+            batch = users[i:i + BATCH_SIZE]
+            results = await asyncio.gather(
+                *[broadcast_one(context, uid, caption, kb, photo_id) for (uid,) in batch],
+                return_exceptions=True
+            )
+            for r in results:
+                if r is True:
+                    success += 1
+                else:
+                    failed += 1
+            await asyncio.sleep(BATCH_SLEEP)
+        logger.info(f"[{tag}] done: {success} ok, {failed} fail")
+        return success, failed
