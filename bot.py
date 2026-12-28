@@ -530,15 +530,18 @@ def main():
 
     app.job_queue.run_repeating(
         periodic_broadcast, interval=2 * 60 * 60, first=60,
-        max_instances=1, name="periodic_broadcast"
+        name="periodic_broadcast",
+        job_kwargs={"max_instances": 1}
     )
     app.job_queue.run_repeating(
         cleanup_old_msgs, interval=120, first=120,
-        max_instances=1, name="cleanup_old_msgs"
+        name="cleanup_old_msgs",
+        job_kwargs={"max_instances": 1}
     )
     app.job_queue.run_repeating(
         health_check, interval=60 * 60, first=60,
-        max_instances=1, name="health_check"
+        name="health_check",
+        job_kwargs={"max_instances": 1}
     )
 
     logger.info("Bot chal raha hai...")
