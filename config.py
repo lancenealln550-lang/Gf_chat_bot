@@ -8,8 +8,8 @@ load_dotenv()
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 UPI_ID = os.getenv("UPI_ID", "BHARATPE2G0D0I8G5N41361@unitype")
-CHANNEL_ID = int(os.getenv("CHANNEL_ID", "-1003758981914"))
-ADMIN_ID = int(os.getenv("ADMIN_ID", "8281475034"))
+CHANNEL_ID = int(os.getenv("CHANNEL_ID", "-1005798692089"))
+ADMIN_ID = int(os.getenv("ADMIN_ID", "9028552389"))
 
 # यहाँ अपना प्रूफ चैनल लिंक और डिलीवरी लिंक बदलो
 PROOF_LINK = "https://t.me/+TZJyqcvIOtdmMDM1"
@@ -36,9 +36,9 @@ conn.commit()
 # ==========================================================
 PLANS = [
     {"price": 79,  "name": "𝐈𝐍𝐃𝐈𝐀𝐍 𝐃𝐄𝐒𝐈 𝐕𝐈𝐋𝐋𝐀𝐆𝐄 𝐆𝐈𝐑𝐋",   "desc": "Full Collection Access"},
-    {"price": 69,  "name": "𝐁𝐇𝐀𝐈 𝐁𝐄𝐇𝐄𝐍 𝐌𝐎𝐌 𝐒𝐔𝐍 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",  "desc": "Single Video Collection"},
+    {"price": 169,  "name": "𝐁𝐇𝐀𝐈 𝐁𝐄𝐇𝐄𝐍 𝐌𝐎𝐌 𝐒𝐔𝐍 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",  "desc": "Single Video Collection"},
     {"price": 179, "name": "𝐑@𝐏𝐄 𝐂𝐎𝐋𝐋𝐄𝐂𝐓𝐈𝐎𝐍",   "desc": "Premium Pack Access"},
-    {"price": 169, "name": "𝐇𝐈𝐃𝐃𝐄𝐍 𝐒𝐏𝐘 𝐂𝐀𝐌𝐄𝐑𝐀",  "desc": "VIP Collection Access"},
+    {"price": 149, "name": "𝐇𝐈𝐃𝐃𝐄𝐍 𝐒𝐏𝐘 𝐂𝐀𝐌𝐄𝐑𝐀",  "desc": "VIP Collection Access"},
     {"price": 300, "name": "𝐀𝐋𝐋 𝐕𝐈𝐃𝐄𝐎𝐒 𝐀𝐊 𝐒𝐀𝐓𝐇 ",   "desc": "All Videos Full Access"},
     {"price": 98,  "name": "𝐀𝐋𝐋 𝐕𝐈𝐑𝐄𝐋 𝐕𝐈𝐃𝐄𝐎𝐒", "desc": "Trending Videos Access"},
     {"price": 149, "name": "€𝐇𝐈𝐋𝐃 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",    "desc": "Exclusive Hits Access"},
