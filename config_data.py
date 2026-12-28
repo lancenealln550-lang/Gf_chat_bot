@@ -8,7 +8,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
 CHANNEL_ID = int(os.getenv("CHANNEL_ID", "0"))
-UPI_ID = os.getenv("UPI_ID", "growthindia299@oksbi")
+UPI_ID = os.getenv("UPI_ID", "BHARATPE2G0D0I8G5N41361@unitype")
 UPI_NAME = os.getenv("UPI_NAME", "FreeFireStore")
 SUCCESS_LINK = os.getenv("SUCCESS_LINK", "https://t.me/YOUR_CHANNEL_LINK_HERE")
 REMINDER_INTERVAL = int(os.getenv("REMINDER_INTERVAL", "5"))
