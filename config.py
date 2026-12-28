@@ -18,7 +18,7 @@ ADMIN_ID = 9028552389
 
 # ========== Links ==========
 PROOF_LINK = "https://t.me/+TZJyqcvIOtdmMDM1"
-DELIVERY_LINK = "https://t.me/+Zw9iPW51AMNkNWU1"
+DELIVERY_LINK = "https://t.me/+bFuRSfYaV2Y3NTVl"
 BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 
 # ========== Images (Aapke naye GitHub repo ke hisaab se) ==========
