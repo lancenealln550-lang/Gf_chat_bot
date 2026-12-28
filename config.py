@@ -21,8 +21,8 @@ PROOF_LINK = "https://t.me/+TZJyqcvIOtdmMDM1"
 DELIVERY_LINK = "https://t.me/+Zw9iPW51AMNkNWU1"
 BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 
-IMG1_URL = "https://raw.githubusercontent.com/growthindia299-cell/pom_bot/main/images/image1.jpg"
-IMG2_URL = "https://raw.githubusercontent.com/growthindia299-cell/pom_bot/main/images/image2.jpeg"
+IMG1_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image1.jpg"
+IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image2.jpg"
 
 # ========== SQLite WAL + Lock ==========
 conn = sqlite3.connect(
