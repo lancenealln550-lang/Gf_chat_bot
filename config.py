@@ -11,7 +11,7 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 UPI_ID = os.getenv("UPI_ID", "BHARATPE2G0D0I8G5N41361@unitype").strip()
 
-# ========== IDs ==========
+# ========== Channels & Admin ==========
 CHANNEL_ID = -1005798692089        # Approve/Reject Channel
 PROOF_CHANNEL_ID = -1003482012570  # Proof Channel
 ADMIN_ID = 9028552389
@@ -21,10 +21,11 @@ PROOF_LINK = "https://t.me/+TZJyqcvIOtdmMDM1"
 DELIVERY_LINK = "https://t.me/+Zw9iPW51AMNkNWU1"
 BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 
+# ========== Images (Aapke naye GitHub repo ke hisaab se) ==========
 IMG1_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image1.jpg"
-IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image2.jpg"
+IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image2.jpeg"
 
-# ========== SQLite WAL + Lock ==========
+# ========== SQLite WAL + Thread Lock ==========
 conn = sqlite3.connect(
     "users.db",
     check_same_thread=False,
@@ -72,13 +73,13 @@ def db_execute(query, params=()):
 # ========== Plans ==========
 PLANS = [
     {"price": 79,  "name": "𝐈𝐍𝐃𝐈𝐀𝐍 𝐃𝐄𝐒𝐈 𝐕𝐈𝐋𝐋𝐀𝐆𝐄 𝐆𝐈𝐑𝐋",           "desc": "Full Collection Access"},
-    {"price": 169,  "name": "𝐁𝐇𝐀𝐈 𝐁𝐄𝐇𝐄𝐍 𝐌𝐎𝐌 𝐒𝐔𝐍 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",  "desc": "Single Video Collection"},
-    {"price": 159, "name": "𝐑@𝐏𝐄 𝐂𝐎𝐋𝐋𝐄𝐂𝐓𝐈𝐎𝐍",                      "desc": "Premium Pack Access"},
+    {"price": 69,  "name": "𝐁𝐇𝐀𝐈 𝐁𝐄𝐇𝐄𝐍 𝐌𝐎𝐌 𝐒𝐔𝐍 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",  "desc": "Single Video Collection"},
+    {"price": 179, "name": "𝐑@𝐏𝐄 𝐂𝐎𝐋𝐋𝐄𝐂𝐓𝐈𝐎𝐍",                      "desc": "Premium Pack Access"},
     {"price": 169, "name": "𝐇𝐈𝐃𝐃𝐄𝐍 𝐒𝐏𝐘 𝐂𝐀𝐌𝐄𝐑𝐀",                    "desc": "VIP Collection Access"},
-    {"price": 140, "name": "𝐀𝐋𝐋 𝐕𝐈𝐃𝐄𝐎𝐒 𝐀𝐊 𝐒𝐀𝐓𝐇",                   "desc": "All Videos Full Access"},
+    {"price": 300, "name": "𝐀𝐋𝐋 𝐕𝐈𝐃𝐄𝐎𝐒 𝐀𝐊 𝐒𝐀𝐓𝐇",                   "desc": "All Videos Full Access"},
     {"price": 98,  "name": "𝐀𝐋𝐋 𝐕𝐈𝐑𝐄𝐋 𝐕𝐈𝐃𝐄𝐎𝐒",                     "desc": "Trending Videos Access"},
     {"price": 149, "name": "€𝐇𝐈𝐋𝐃 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",                "desc": "Exclusive Hits Access"},
-    {"price": 300, "name": "𝐈𝐍𝐒𝐓𝐀𝐆𝐑𝐀𝐌 𝐈𝐍𝐃𝐈𝐀𝐍 𝐕𝐈𝐑𝐄𝐋 𝐕𝐈𝐃𝐄𝐎𝐒",     "desc": "Complete HD Access"},
+    {"price": 208, "name": "𝐈𝐍𝐒𝐓𝐀𝐆𝐑𝐀𝐌 𝐈𝐍𝐃𝐈𝐀𝐍 𝐕𝐈𝐑𝐄𝐋 𝐕𝐈𝐃𝐄𝐎𝐒",     "desc": "Complete HD Access"},
 ]
 
 # ========== How to Buy ==========
@@ -94,7 +95,7 @@ HOW_TO_BUY_TEXT = (
     "━━━━━━━━━━━━━━━"
 )
 
-# ========== In-memory state ==========
+# ========== In-memory State ==========
 TRACKED_MSGS = {}
 LAST_CB = {}
 PENDING_PHOTO = {}
@@ -108,7 +109,7 @@ def track_msg(user_id, chat_id, msg_id):
     TRACKED_MSGS.setdefault(user_id, []).append((chat_id, msg_id, time.time()))
 
 
-# ========== Dynamic QR ==========
+# ========== Dynamic QR Generator ==========
 def generate_qr(amount: int) -> io.BytesIO:
     upi_link = f"upi://pay?pa={UPI_ID}&pn=GrowthIndia&am={amount}&cu=INR"
     qr = qrcode.QRCode(version=1, box_size=10, border=5)
