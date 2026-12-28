@@ -1,3 +1,4 @@
+import os
 import time
 import asyncio
 import logging
@@ -26,10 +27,11 @@ async def safe_send_message(context, chat_id, **kwargs):
                 await asyncio.sleep(float(e.retry_after) + 1)
                 continue
             return None
-        except (Forbidden, BadRequest, TimedOut):
+        except (Forbidden, BadRequest, TimedOut) as e:
+            logger.error(f"send_message error {chat_id}: {e}")
             return None
         except Exception as e:
-            logger.debug(f"send_message fail {chat_id}: {e}")
+            logger.error(f"send_message fail {chat_id}: {e}")
             return None
     return None
 
@@ -43,10 +45,11 @@ async def safe_send_photo(context, chat_id, **kwargs):
                 await asyncio.sleep(float(e.retry_after) + 1)
                 continue
             return None
-        except (Forbidden, BadRequest, TimedOut):
+        except (Forbidden, BadRequest, TimedOut) as e:
+            logger.error(f"send_photo error {chat_id}: {e}")
             return None
         except Exception as e:
-            logger.debug(f"send_photo fail {chat_id}: {e}")
+            logger.error(f"send_photo fail {chat_id}: {e}")
             return None
     return None
 
@@ -64,29 +67,41 @@ async def delete_all_tracked(user_id, context):
         await safe_delete(context, chat_id, msg_id)
 
 
-async def send_cached_image(context, chat_id, key, url):
-    file_id = _IMG_CACHE.get(key)
+async def send_cached_image(context, chat_id, filename, url):
+    # 1) Local images folder se instant bhejo
+    local_path = os.path.join("images", filename)
+    if os.path.exists(local_path):
+        try:
+            with open(local_path, "rb") as f:
+                m = await context.bot.send_photo(chat_id=chat_id, photo=f)
+                track_msg(chat_id, chat_id, m.message_id)
+                return m
+        except Exception as e:
+            logger.error(f"Local image send fail {filename}: {e}")
+
+    # 2) Fallback: URL se download
+    file_id = _IMG_CACHE.get(filename)
     if file_id:
         try:
             m = await context.bot.send_photo(chat_id=chat_id, photo=file_id)
             track_msg(chat_id, chat_id, m.message_id)
             return m
         except Exception:
-            _IMG_CACHE.pop(key, None)
+            _IMG_CACHE.pop(filename, None)
 
     try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
             r = await client.get(url)
             r.raise_for_status()
             m = await context.bot.send_photo(chat_id=chat_id, photo=r.content)
             try:
-                _IMG_CACHE[key] = m.photo[-1].file_id
+                _IMG_CACHE[filename] = m.photo[-1].file_id
             except Exception:
                 pass
             track_msg(chat_id, chat_id, m.message_id)
             return m
     except Exception as e:
-        logger.warning(f"Image load failed ({key}): {e}")
+        logger.error(f"URL image fail {filename}: {e}")
         return None
 
 
@@ -125,8 +140,8 @@ async def send_plan_list(chat_id, first_name, context):
 
 
 async def send_start_content(chat_id, first_name, context):
-    await send_cached_image(context, chat_id, "img1", IMG1_URL)
-    await send_cached_image(context, chat_id, "img2", IMG2_URL)
+    await send_cached_image(context, chat_id, "image1.jpg", IMG1_URL)
+    await send_cached_image(context, chat_id, "image2.jpeg", IMG2_URL)
     await send_plan_list(chat_id, first_name, context)
 
 
