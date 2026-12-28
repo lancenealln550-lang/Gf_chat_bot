@@ -1,0 +1,5 @@
+python-telegram-bot[job-queue,rate-limiter]==21.6
+qrcode[pil]
+Pillow
+python-dotenv
+httpx
