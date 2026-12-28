@@ -12,8 +12,8 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 UPI_ID = os.getenv("UPI_ID", "BHARATPE2G0D0I8G5N41361@unitype").strip()
 
 # ========== IDs ==========
-CHANNEL_ID = -1005798692089
-PROOF_CHANNEL_ID = -1003482012570
+CHANNEL_ID = -1005798692089        # Approve/Reject Channel
+PROOF_CHANNEL_ID = -1003482012570  # Proof Channel
 ADMIN_ID = 9028552389
 
 # ========== Links ==========
@@ -24,7 +24,7 @@ BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 IMG1_URL = "https://raw.githubusercontent.com/growthindia299-cell/pom_bot/main/images/image1.jpg"
 IMG2_URL = "https://raw.githubusercontent.com/growthindia299-cell/pom_bot/main/images/image2.jpeg"
 
-# ========== SQLite (WAL mode + thread lock) ==========
+# ========== SQLite WAL + Lock ==========
 conn = sqlite3.connect(
     "users.db",
     check_same_thread=False,
@@ -73,9 +73,9 @@ def db_execute(query, params=()):
 PLANS = [
     {"price": 79,  "name": "𝐈𝐍𝐃𝐈𝐀𝐍 𝐃𝐄𝐒𝐈 𝐕𝐈𝐋𝐋𝐀𝐆𝐄 𝐆𝐈𝐑𝐋",           "desc": "Full Collection Access"},
     {"price": 169,  "name": "𝐁𝐇𝐀𝐈 𝐁𝐄𝐇𝐄𝐍 𝐌𝐎𝐌 𝐒𝐔𝐍 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",  "desc": "Single Video Collection"},
-    {"price": 179, "name": "𝐑@𝐏𝐄 𝐂𝐎𝐋𝐋𝐄𝐂𝐓𝐈𝐎𝐍",                      "desc": "Premium Pack Access"},
-    {"price": 89, "name": "𝐇𝐈𝐃𝐃𝐄𝐍 𝐒𝐏𝐘 𝐂𝐀𝐌𝐄𝐑𝐀",                    "desc": "VIP Collection Access"},
-    {"price": 230, "name": "𝐀𝐋𝐋 𝐕𝐈𝐃𝐄𝐎𝐒 𝐀𝐊 𝐒𝐀𝐓𝐇",                   "desc": "All Videos Full Access"},
+    {"price": 159, "name": "𝐑@𝐏𝐄 𝐂𝐎𝐋𝐋𝐄𝐂𝐓𝐈𝐎𝐍",                      "desc": "Premium Pack Access"},
+    {"price": 169, "name": "𝐇𝐈𝐃𝐃𝐄𝐍 𝐒𝐏𝐘 𝐂𝐀𝐌𝐄𝐑𝐀",                    "desc": "VIP Collection Access"},
+    {"price": 140, "name": "𝐀𝐋𝐋 𝐕𝐈𝐃𝐄𝐎𝐒 𝐀𝐊 𝐒𝐀𝐓𝐇",                   "desc": "All Videos Full Access"},
     {"price": 98,  "name": "𝐀𝐋𝐋 𝐕𝐈𝐑𝐄𝐋 𝐕𝐈𝐃𝐄𝐎𝐒",                     "desc": "Trending Videos Access"},
     {"price": 149, "name": "€𝐇𝐈𝐋𝐃 𝐕𝐈𝐃𝐄𝐎𝐒 𝐏𝐀𝐂𝐊𝐀𝐆𝐄",                "desc": "Exclusive Hits Access"},
     {"price": 300, "name": "𝐈𝐍𝐒𝐓𝐀𝐆𝐑𝐀𝐌 𝐈𝐍𝐃𝐈𝐀𝐍 𝐕𝐈𝐑𝐄𝐋 𝐕𝐈𝐃𝐄𝐎𝐒",     "desc": "Complete HD Access"},
@@ -101,6 +101,7 @@ PENDING_PHOTO = {}
 PENDING_NAME = {}
 PENDING_AMOUNT = {}
 PENDING_PKG = {}
+PENDING_TS = {}
 
 
 def track_msg(user_id, chat_id, msg_id):
