@@ -13,7 +13,7 @@ UPI_ID = os.getenv("UPI_ID", "BHARATPE2G0D0I8G5N41361@unitype").strip()
 
 # ========== Channels & Admin ==========
 CHANNEL_ID = -1005798692089        # Approve/Reject Channel
-PROOF_CHANNEL_ID = -1003482012570  # Proof Channel
+PROOF_CHANNEL_ID = -1006048955576  # Proof Channel
 ADMIN_ID = 8281475034
 
 # ========== Links ==========
