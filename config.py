@@ -25,9 +25,20 @@ BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 IMG1_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image1.jpg"
 IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image2.jpeg"
 
-# ========== SQLite WAL + Thread Lock ==========
+# ========== Persistent DB Path (Railway Volume /data) ==========
+DB_PATH = os.getenv("DB_PATH", "").strip()
+if not DB_PATH:
+    if os.path.exists("/data"):
+        DB_PATH = "/data/users.db"
+    else:
+        DB_PATH = "users.db"
+
+_parent = os.path.dirname(DB_PATH)
+if _parent:
+    os.makedirs(_parent, exist_ok=True)
+
 conn = sqlite3.connect(
-    "users.db",
+    DB_PATH,
     check_same_thread=False,
     timeout=15.0,
 )
