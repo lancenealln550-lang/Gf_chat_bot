@@ -209,3 +209,49 @@ async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broa
             await asyncio.sleep(BATCH_SLEEP)
         logger.info(f"[{tag}] done: {success} ok, {failed} fail")
         return success, failed
+
+
+async def broadcast_copy_locked(context, users, from_chat_id, message_ids, reply_markup=None, tag="copy-bc"):
+    """Copy exact message (text/photo/video/album) to all users"""
+    if not users:
+        return 0, 0
+
+    async def send_one(uid):
+        try:
+            if len(message_ids) == 1:
+                await context.bot.copy_message(
+                    chat_id=uid,
+                    from_chat_id=from_chat_id,
+                    message_id=message_ids[0],
+                    reply_markup=reply_markup
+                )
+            else:
+                await context.bot.copy_messages(
+                    chat_id=uid,
+                    from_chat_id=from_chat_id,
+                    message_ids=message_ids
+                )
+            return True
+        except RetryAfter as e:
+            await asyncio.sleep(float(e.retry_after) + 1)
+            return False
+        except Exception:
+            return False
+
+    async with BROADCAST_LOCK:
+        logger.info(f"[{tag}] start: {len(users)} users")
+        success = failed = 0
+        for i in range(0, len(users), BATCH_SIZE):
+            batch = users[i:i + BATCH_SIZE]
+            results = await asyncio.gather(
+                *[send_one(uid) for (uid,) in batch],
+                return_exceptions=True
+            )
+            for r in results:
+                if r is True:
+                    success += 1
+                else:
+                    failed += 1
+            await asyncio.sleep(BATCH_SLEEP)
+        logger.info(f"[{tag}] done: {success} ok, {failed} fail")
+        return success, failed
