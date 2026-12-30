@@ -10,9 +10,9 @@ from telegram.ext import (
 from config import BOT_TOKEN, ADMIN_ID
 from handlers import start, button_callback, handle_message
 from admin_handlers import (
-    admin_action, users_command, broadcast_command,
-    reply_to_user, periodic_broadcast, cleanup_old_msgs,
-    health_check, error_handler
+    admin_action, users_command, broadcast_command, cancel_command,
+    receive_broadcast_message, reply_to_user, periodic_broadcast,
+    cleanup_old_msgs, health_check, error_handler
 )
 
 logging.basicConfig(
@@ -69,9 +69,17 @@ def main():
         .build()
     )
 
+    # group=-1: Admin broadcast catcher (normal messages ko nahi rokta)
+    app.add_handler(MessageHandler(
+        filters.ALL & filters.User(ADMIN_ID),
+        receive_broadcast_message
+    ), group=-1)
+
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("users", users_command))
     app.add_handler(CommandHandler("broadcast", broadcast_command))
+    app.add_handler(CommandHandler("cancel", cancel_command))
+
     app.add_handler(MessageHandler(
         filters.TEXT & filters.User(ADMIN_ID) & filters.Regex(r"^/\d+ "),
         reply_to_user
