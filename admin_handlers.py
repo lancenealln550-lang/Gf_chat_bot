@@ -1,7 +1,8 @@
 import time
+import asyncio
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import ContextTypes
+from telegram.ext import ContextTypes, ApplicationHandlerStop
 from config import (
     CHANNEL_ID, ADMIN_ID, DELIVERY_LINK, PROOF_CHANNEL_ID, BOT_START_LINK,
     LAST_CB, TRACKED_MSGS, PENDING_PHOTO, PENDING_NAME, PENDING_AMOUNT,
@@ -9,10 +10,12 @@ from config import (
 )
 from helpers import (
     safe_send_message, safe_send_photo, safe_delete,
-    build_plans_keyboard, broadcast_locked, spawn_task
+    build_plans_keyboard, broadcast_locked, broadcast_copy_locked, spawn_task
 )
 
 logger = logging.getLogger(__name__)
+
+_MEDIA_GROUPS = {}
 
 
 async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -132,6 +135,8 @@ async def users_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = f"📊 <b>Total Users: {len(rows)}</b>\n\n"
     for i, (uid, name, uname) in enumerate(rows[:50], 1):
         text += f"{i}. {name} | @{uname or 'N/A'} | <code>{uid}</code>\n"
+    if len(rows) > 50:
+        text += f"\n... aur {len(rows) - 50} users"
     await update.message.reply_text(text, parse_mode="HTML")
 
 
@@ -139,14 +144,105 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID:
         await update.message.reply_text("⛔ Sirf admin ke liye.")
         return
-    if not context.args:
-        await update.message.reply_text("Usage: /broadcast आपका मैसेज")
+
+    # Agar /broadcast ke saath text diya hai to seedha bhej do
+    if context.args:
+        msg_text = " ".join(context.args)
+        users = db_query("SELECT user_id FROM users")
+        await update.message.reply_text(f"⏳ Broadcasting to {len(users)} users...")
+        s, f = await broadcast_locked(context, users, msg_text, None, None, tag="admin-bc")
+        await update.message.reply_text(f"✅ Done!\nSuccess: {s}\nFailed: {f}")
         return
-    msg_text = " ".join(context.args)
+
+    # Interactive mode
+    context.user_data["awaiting_broadcast"] = True
+    await update.message.reply_text(
+        "📢 <b>Broadcast Mode ON!</b>\n\n"
+        "Ab apna message bhejein (Text, Photo, Video, Link, Document ya Album).\n"
+        "Jo bhi aap bhejenge wo <b>sem-to-sem</b> saare users ko jayega.\n\n"
+        "❌ Cancel karne ke liye: /cancel",
+        parse_mode="HTML"
+    )
+
+
+async def cancel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    context.user_data["awaiting_broadcast"] = False
+    context.user_data["awaiting_support"] = False
+    await update.message.reply_text("✅ Cancelled!")
+
+
+async def receive_broadcast_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """group=-1 me chalega. Sirf tab intercept karega jab awaiting_broadcast True ho."""
+    if not update.message or not update.effective_user:
+        return
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    msg = update.message
+    is_broadcast_mode = context.user_data.get("awaiting_broadcast", False)
+    group_id = msg.media_group_id
+    in_group = group_id and (group_id in _MEDIA_GROUPS)
+
+    if not is_broadcast_mode and not in_group:
+        return  # Normal admin commands/messages ko mat roko
+
+    # Commands ko mat pakdo (/cancel, /users, /12345)
+    if msg.text and msg.text.startswith("/"):
+        return
+
+    # Album (media group) handling
+    if group_id:
+        if group_id not in _MEDIA_GROUPS:
+            _MEDIA_GROUPS[group_id] = {
+                "ids": [],
+                "chat_id": msg.chat_id,
+                "reply_markup": msg.reply_markup,
+            }
+            spawn_task(_flush_media_group(context, group_id))
+        _MEDIA_GROUPS[group_id]["ids"].append(msg.message_id)
+        context.user_data["awaiting_broadcast"] = False
+        raise ApplicationHandlerStop
+
+    # Single message
+    context.user_data["awaiting_broadcast"] = False
     users = db_query("SELECT user_id FROM users")
-    await update.message.reply_text(f"⏳ Broadcasting to {len(users)} users...")
-    s, f = await broadcast_locked(context, users, msg_text, None, None, tag="admin-bc")
-    await update.message.reply_text(f"✅ Done!\nSuccess: {s}\nFailed: {f}")
+    await safe_send_message(
+        context, msg.chat_id,
+        text=f"⏳ Broadcasting to {len(users)} users..."
+    )
+    spawn_task(_do_copy_broadcast(
+        context, msg.chat_id, users,
+        [msg.message_id], msg.reply_markup, "interactive-bc"
+    ))
+    raise ApplicationHandlerStop
+
+
+async def _flush_media_group(context, group_id):
+    await asyncio.sleep(1.5)
+    data = _MEDIA_GROUPS.pop(group_id, None)
+    if not data or not data["ids"]:
+        return
+    users = db_query("SELECT user_id FROM users")
+    await safe_send_message(
+        context, data["chat_id"],
+        text=f"⏳ Broadcasting album ({len(data['ids'])} items) to {len(users)} users..."
+    )
+    spawn_task(_do_copy_broadcast(
+        context, data["chat_id"], users,
+        data["ids"], data["reply_markup"], "album-bc"
+    ))
+
+
+async def _do_copy_broadcast(context, admin_chat_id, users, msg_ids, reply_markup, tag):
+    s, f = await broadcast_copy_locked(
+        context, users, admin_chat_id, msg_ids, reply_markup, tag=tag
+    )
+    await safe_send_message(
+        context, admin_chat_id,
+        text=f"✅ Broadcast done!\nSuccess: {s}\nFailed: {f}"
+    )
 
 
 async def reply_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE):
