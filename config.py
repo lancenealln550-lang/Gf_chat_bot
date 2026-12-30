@@ -17,11 +17,11 @@ PROOF_CHANNEL_ID = -1006048955576  # Proof Channel
 ADMIN_ID = 8281475034
 
 # ========== Links ==========
-PROOF_LINK = "https://t.me/+TZJyqcvIOtdmMDM1"
+PROOF_LINK = "https://t.me/+VUt74eOF5GxlNDU1"
 DELIVERY_LINK = "https://t.me/+bFuRSfYaV2Y3NTVl"
 BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 
-# ========== Images (Aapke naye GitHub repo ke hisaab se) ==========
+# ========== Images ==========
 IMG1_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image1.jpg"
 IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image2.jpeg"
 
