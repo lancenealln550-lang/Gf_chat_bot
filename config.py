@@ -26,8 +26,8 @@ IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/ma
 
 # ========== DEMO MEDIA (2 Photo + 2 Video) ==========
 DEMO_PHOTOS = [
-    IMG1_URL,
-    IMG2_URL,
+    IMG1_URL,AgACAgUAAxkBAAIdIGs4cQspbimPK_We22_7KOceZMV_AAIcFGsbeyPIVeUFNaKTnfFyAQADAgADeQADPQQ
+    IMG2_URL,AgACAgUAAxkBAAIdI2s4cSFkdgpGozvX8QfTaeesnvV8AAIeFGsbeyPIVeNA80W0PqLwAQADAgADeQADPQQ
 ]
 # Video file_id lene ke liye bot ko video bhejo, reply me /getid likho
 DEMO_VIDEOS = [
