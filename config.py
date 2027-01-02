@@ -20,19 +20,19 @@ ADMIN_ID = 8281475034
 PROOF_LINK = "https://t.me/+VUt74eOF5GxlNDU1"
 BOT_START_LINK = "https://t.me/Dark_desi_bot?start=475211933"
 
-# ========== Images ==========
+# ========== Images (Start menu ke liye) ==========
 IMG1_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image1.jpg"
 IMG2_URL = "https://raw.githubusercontent.com/lancenealln550-lang/Gf_chat_bot/main/images/image2.jpeg"
 
 # ========== DEMO MEDIA (2 Photo + 2 Video) ==========
 DEMO_PHOTOS = [
-    IMG1_URL,AgACAgUAAxkBAAIdIGs4cQspbimPK_We22_7KOceZMV_AAIcFGsbeyPIVeUFNaKTnfFyAQADAgADeQADPQQ
-    IMG2_URL,AgACAgUAAxkBAAIdI2s4cSFkdgpGozvX8QfTaeesnvV8AAIeFGsbeyPIVeNA80W0PqLwAQADAgADeQADPQQ
+    "AgACAgUAAxkBAAIdIGs4cQspbimPK_We22_7KOceZMV_AAIcFGsbeyPIVeUFNaKTnfFyAQADAgADeQADPQQ",
+    "AgACAgUAAxkBAAIdI2s4cSFkdgpGozvX8QfTaeesnvV8AAIeFGsbeyPIVeNA80W0PqLwAQADAgADeQADPQQ",
 ]
-# Video file_id lene ke liye bot ko video bhejo, reply me /getid likho
+
 DEMO_VIDEOS = [
-    # "BAACAgUAAxkBAAIdCGs4b0jf9X4GpomkcQQht4STc655AAIgGAACc6UIV7o4uWL6ddiePQQ...",
-    # "BAACAgUAAxkBAAIdC2s4b8sWtDAGGDFGEGweMbgKw66BAAI4HAACe3KJVj3UnaMAAaFM6z0E...",
+    "BAACAgUAAxkBAAIdC2s4b8sWtDAGGDFGEGweMbgKw66BAAI4HAACe3KJVj3UnaMAAaFM6z0E",
+    "BAACAgUAAxkBAAIdCGs4b0jf9X4GpomkcQQht4STc655AAIgGAACc6UIV7o4uWL6ddiePQQ",
 ]
 
 # ========== Plans ==========
