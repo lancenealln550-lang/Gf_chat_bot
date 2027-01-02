@@ -88,18 +88,11 @@ async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup=proof_kb, parse_mode="HTML"
             )
 
-        notif_caption = (
-            f"🎉 <b>अभी-अभी एक यूज़र ने सर्विस खरीदी है!</b>\n\n"
-            f"👤 <b>Buyer:</b> {buyer_name}\n"
-            f"📦 <b>Package:</b> {pkg}\n"
-            f"💰 <b>Plan Price:</b> ₹{amount}\n"
-            f"✅ <b>Status:</b> Payment Verified\n\n"
-            f"👇 <b>आप भी अभी खरीदें — नीचे प्लान पर टैप करें!</b>"
-        )
-        broadcast_kb = InlineKeyboardMarkup(build_plans_keyboard())
+        # Saare users ko bhi Proof Channel jaisa exact message (bina delete hue)
         users = db_query("SELECT user_id FROM users")
         spawn_task(broadcast_locked(
-            context, users, notif_caption, broadcast_kb, photo_id, tag="approve"
+            context, users, proof_caption, proof_kb, photo_id,
+            tag="approve", track=False
         ))
 
     elif action == "reject":
