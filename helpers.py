@@ -1,4 +1,6 @@
 import os
+import io
+import json
 import time
 import asyncio
 import logging
@@ -7,7 +9,8 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import RetryAfter, Forbidden, BadRequest, TimedOut
 from config import (
     UPI_ID, PROOF_LINK, IMG1_URL, IMG2_URL, PLANS, HOW_TO_BUY_TEXT,
-    TRACKED_MSGS, track_msg
+    DEMO_PHOTOS, DEMO_VIDEOS, ADMIN_ID, TRACKED_MSGS, track_msg,
+    db_query, db_execute
 )
 
 logger = logging.getLogger(__name__)
@@ -18,6 +21,10 @@ BROADCAST_LOCK = asyncio.Lock()
 _IMG_CACHE = {}
 _BG_TASKS = set()
 
+BACKUP_FILE_NAME = "users_backup.json"
+_last_backup_msg_id = None
+_last_backup_count = -1
+
 
 def spawn_task(coro):
     task = asyncio.create_task(coro)
@@ -26,6 +33,75 @@ def spawn_task(coro):
     return task
 
 
+# ================= AUTO BACKUP / RESTORE =================
+async def restore_users_from_telegram(bot):
+    global _last_backup_msg_id, _last_backup_count
+    try:
+        chat = await bot.get_chat(ADMIN_ID)
+        pinned = chat.pinned_message
+        if pinned and pinned.document and pinned.document.file_name == BACKUP_FILE_NAME:
+            file = await bot.get_file(pinned.document.file_id)
+            data = await file.download_as_bytearray()
+            users = json.loads(data.decode("utf-8"))
+            for u in users:
+                db_execute(
+                    "INSERT OR REPLACE INTO users (user_id, first_name, username, started_at) VALUES (?, ?, ?, ?)",
+                    (u.get("user_id"), u.get("first_name", "User"), u.get("username", ""), u.get("started_at", ""))
+                )
+            _last_backup_msg_id = pinned.message_id
+            _last_backup_count = len(users)
+            logger.info(f"✅ Restored {len(users)} users from pinned backup!")
+        else:
+            logger.info("ℹ️ No pinned backup found. Starting fresh.")
+    except Exception as e:
+        logger.info(f"Restore skipped: {e}")
+
+
+async def backup_users_to_telegram(bot, force=False):
+    global _last_backup_msg_id, _last_backup_count
+    try:
+        rows = db_query("SELECT user_id, first_name, username, started_at FROM users")
+        total = len(rows)
+        if not force and total == _last_backup_count:
+            return
+        payload = [
+            {"user_id": r[0], "first_name": r[1] or "User", "username": r[2] or "", "started_at": str(r[3]) if r[3] else ""}
+            for r in rows
+        ]
+        json_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+        old_id = _last_backup_msg_id
+        sent = await bot.send_document(
+            chat_id=ADMIN_ID,
+            document=io.BytesIO(json_bytes),
+            filename=BACKUP_FILE_NAME,
+            caption=f"🔄 <b>Users Auto-Backup</b>\n👥 Total Users: <b>{total}</b>\n\n<i>⚠️ Is file ko delete mat karna!</i>",
+            parse_mode="HTML",
+            disable_notification=True
+        )
+        try:
+            await bot.pin_chat_message(chat_id=ADMIN_ID, message_id=sent.message_id, disable_notification=True)
+        except Exception as e:
+            logger.warning(f"Pin failed: {e}")
+
+        if old_id and old_id != sent.message_id:
+            try:
+                await bot.unpin_chat_message(chat_id=ADMIN_ID, message_id=old_id)
+            except Exception:
+                pass
+            try:
+                await bot.delete_message(chat_id=ADMIN_ID, message_id=old_id)
+            except Exception:
+                pass
+
+        _last_backup_msg_id = sent.message_id
+        _last_backup_count = total
+        logger.info(f"✅ Backup saved ({total} users)")
+    except Exception as e:
+        logger.error(f"Backup error: {e}")
+
+
+# ================= SAFE SEND =================
 async def safe_send_message(context, chat_id, **kwargs):
     for attempt in range(2):
         try:
@@ -35,11 +111,9 @@ async def safe_send_message(context, chat_id, **kwargs):
                 await asyncio.sleep(float(e.retry_after) + 1)
                 continue
             return None
-        except (Forbidden, BadRequest, TimedOut) as e:
-            logger.error(f"send_message error {chat_id}: {e}")
+        except (Forbidden, BadRequest, TimedOut):
             return None
-        except Exception as e:
-            logger.error(f"send_message fail {chat_id}: {e}")
+        except Exception:
             return None
     return None
 
@@ -53,11 +127,9 @@ async def safe_send_photo(context, chat_id, **kwargs):
                 await asyncio.sleep(float(e.retry_after) + 1)
                 continue
             return None
-        except (Forbidden, BadRequest, TimedOut) as e:
-            logger.error(f"send_photo error {chat_id}: {e}")
+        except (Forbidden, BadRequest, TimedOut):
             return None
-        except Exception as e:
-            logger.error(f"send_photo fail {chat_id}: {e}")
+        except Exception:
             return None
     return None
 
@@ -83,8 +155,8 @@ async def send_cached_image(context, chat_id, filename, url):
                 m = await context.bot.send_photo(chat_id=chat_id, photo=f)
                 track_msg(chat_id, chat_id, m.message_id)
                 return m
-        except Exception as e:
-            logger.error(f"Local image fail {filename}: {e}")
+        except Exception:
+            pass
 
     file_id = _IMG_CACHE.get(filename)
     if file_id:
@@ -108,17 +180,21 @@ async def send_cached_image(context, chat_id, filename, url):
         return None
 
 
+# ================= UI / KEYBOARDS =================
 def build_plans_keyboard():
     keyboard = []
     for idx, plan in enumerate(PLANS):
         keyboard.append([InlineKeyboardButton(
-            f"{plan['name']} (₹{plan['price']})", callback_data=f"plan|{idx}"
+            f"🟢 {plan['name']} (₹{plan['price']})", callback_data=f"plan|{idx}"
         )])
     keyboard.append([
         InlineKeyboardButton("📖 How to Buy", callback_data="howtobuy"),
         InlineKeyboardButton("🆘 Support", callback_data="support")
     ])
-    keyboard.append([InlineKeyboardButton("📸 PROOF", url=PROOF_LINK)])
+    keyboard.append([
+        InlineKeyboardButton("🎬 FREE DEMO", callback_data="demo"),
+        InlineKeyboardButton("📸 PROOF", url=PROOF_LINK)
+    ])
     return keyboard
 
 
@@ -146,6 +222,24 @@ async def send_start_content(chat_id, first_name, context):
     await send_plan_list(chat_id, first_name, context)
 
 
+async def send_demo_and_plans(chat_id, first_name, context):
+    for url in DEMO_PHOTOS[:2]:
+        m = await safe_send_photo(context, chat_id, photo=url)
+        if m:
+            track_msg(chat_id, chat_id, m.message_id)
+
+    for vid in DEMO_VIDEOS[:2]:
+        if not vid:
+            continue
+        try:
+            m = await context.bot.send_video(chat_id=chat_id, video=vid)
+            track_msg(chat_id, chat_id, m.message_id)
+        except Exception as e:
+            logger.warning(f"Demo video fail: {e}")
+
+    await send_plan_list(chat_id, first_name, context)
+
+
 async def send_plan_detail(chat_id, idx, context):
     plan = PLANS[idx]
     text = (
@@ -158,7 +252,7 @@ async def send_plan_detail(chat_id, idx, context):
         f"⬇️ <b>Neeche tap karke pay karein!</b>"
     )
     kb = [
-        [InlineKeyboardButton("💳 Pay Now • Secure UPI", callback_data=f"pay|{idx}")],
+        [InlineKeyboardButton("🔵 💳 Pay Now • Secure UPI", callback_data=f"pay|{idx}")],
         [InlineKeyboardButton("🔙 Back", callback_data="mainmenu")]
     ]
     msg = await safe_send_message(
@@ -170,6 +264,7 @@ async def send_plan_detail(chat_id, idx, context):
     return msg
 
 
+# ================= BROADCAST =================
 async def broadcast_one(context, uid, caption, kb, photo_id):
     if photo_id:
         msg = await safe_send_photo(
@@ -190,6 +285,7 @@ async def broadcast_one(context, uid, caption, kb, photo_id):
 
 
 async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broadcast"):
+    users = [u for u in users if u[0] != ADMIN_ID]
     if not users:
         return 0, 0
     async with BROADCAST_LOCK:
@@ -212,7 +308,7 @@ async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broa
 
 
 async def broadcast_copy_locked(context, users, from_chat_id, message_ids, reply_markup=None, tag="copy-bc"):
-    """Copy exact message (text/photo/video/album) to all users"""
+    users = [u for u in users if u[0] != ADMIN_ID]
     if not users:
         return 0, 0
 
@@ -220,16 +316,12 @@ async def broadcast_copy_locked(context, users, from_chat_id, message_ids, reply
         try:
             if len(message_ids) == 1:
                 await context.bot.copy_message(
-                    chat_id=uid,
-                    from_chat_id=from_chat_id,
-                    message_id=message_ids[0],
-                    reply_markup=reply_markup
+                    chat_id=uid, from_chat_id=from_chat_id,
+                    message_id=message_ids[0], reply_markup=reply_markup
                 )
             else:
                 await context.bot.copy_messages(
-                    chat_id=uid,
-                    from_chat_id=from_chat_id,
-                    message_ids=message_ids
+                    chat_id=uid, from_chat_id=from_chat_id, message_ids=message_ids
                 )
             return True
         except RetryAfter as e:
