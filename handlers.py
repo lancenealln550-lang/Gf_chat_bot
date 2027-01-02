@@ -41,14 +41,16 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     LAST_CB[user.id] = (data, now)
     await query.answer()
 
+    # 🔥 Piche ke saare photos/videos/messages delete karo
+    await delete_all_tracked(user.id, context)
+    await safe_delete(context, query.message.chat_id, query.message.message_id)
+
     try:
         if data.startswith("plan|"):
             idx = int(data.split("|")[1])
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             await send_plan_detail(user.id, idx, context)
 
         elif data == "demo":
-            await delete_all_tracked(user.id, context)
             await send_demo_and_plans(user.id, first_name, context)
 
         elif data.startswith("pay|"):
@@ -68,7 +70,6 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [InlineKeyboardButton("🟢 ✅ Verify Payment", callback_data=f"ver|{idx}")],
                 [InlineKeyboardButton("🔙 Back to Plan", callback_data=f"plan|{idx}")]
             ]
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             msg = await safe_send_photo(
                 context, user.id, photo=qr_buf, caption=caption,
                 reply_markup=InlineKeyboardMarkup(kb), parse_mode="HTML"
@@ -89,7 +90,6 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"Dhyan rakhein ki Transaction ID saaf dikhe."
             )
             kb = [[InlineKeyboardButton("🔙 Back to Plan", callback_data=f"plan|{idx}")]]
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             msg = await safe_send_message(
                 context, user.id, text=text,
                 reply_markup=InlineKeyboardMarkup(kb), parse_mode="HTML"
@@ -98,12 +98,10 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 track_msg(user.id, user.id, msg.message_id)
 
         elif data == "mainmenu":
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             await send_plan_list(user.id, first_name, context)
 
         elif data == "howtobuy":
             kb = [[InlineKeyboardButton("🔙 Back", callback_data="mainmenu")]]
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             msg = await safe_send_message(
                 context, user.id, text=HOW_TO_BUY_TEXT,
                 reply_markup=InlineKeyboardMarkup(kb), parse_mode="HTML"
@@ -113,7 +111,6 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         elif data == "support":
             context.user_data["awaiting_support"] = True
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             msg = await safe_send_message(
                 context, user.id,
                 text="🆘 <b>Support</b>\n\nअपनी समस्या एक बार में टाइप करके भेजें।",
@@ -123,12 +120,9 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 track_msg(user.id, user.id, msg.message_id)
 
         elif data == "shop_now":
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
-            await delete_all_tracked(user.id, context)
             await send_start_content(user.id, first_name, context)
 
         elif data == "see_now":
-            await safe_delete(context, query.message.chat_id, query.message.message_id)
             await send_plan_list(user.id, first_name, context)
 
     except Exception as e:
