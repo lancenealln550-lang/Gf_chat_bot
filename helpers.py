@@ -265,26 +265,28 @@ async def send_plan_detail(chat_id, idx, context):
 
 
 # ================= BROADCAST =================
-async def broadcast_one(context, uid, caption, kb, photo_id):
+async def broadcast_one(context, uid, caption, kb, photo_id, track=True):
     if photo_id:
         msg = await safe_send_photo(
             context, uid, photo=photo_id, caption=caption,
             reply_markup=kb, parse_mode="HTML"
         )
         if msg:
-            track_msg(uid, uid, msg.message_id)
+            if track:
+                track_msg(uid, uid, msg.message_id)
             return True
     msg = await safe_send_message(
         context, uid, text=caption,
         reply_markup=kb, parse_mode="HTML"
     )
     if msg:
-        track_msg(uid, uid, msg.message_id)
+        if track:
+            track_msg(uid, uid, msg.message_id)
         return True
     return False
 
 
-async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broadcast"):
+async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broadcast", track=True):
     users = [u for u in users if u[0] != ADMIN_ID]
     if not users:
         return 0, 0
@@ -294,7 +296,7 @@ async def broadcast_locked(context, users, caption, kb, photo_id=None, tag="broa
         for i in range(0, len(users), BATCH_SIZE):
             batch = users[i:i + BATCH_SIZE]
             results = await asyncio.gather(
-                *[broadcast_one(context, uid, caption, kb, photo_id) for (uid,) in batch],
+                *[broadcast_one(context, uid, caption, kb, photo_id, track) for (uid,) in batch],
                 return_exceptions=True
             )
             for r in results:
