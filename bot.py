@@ -11,9 +11,10 @@ from config import BOT_TOKEN, ADMIN_ID
 from handlers import start, button_callback, handle_message
 from admin_handlers import (
     admin_action, users_command, broadcast_command, cancel_command,
-    receive_broadcast_message, reply_to_user, periodic_broadcast,
-    cleanup_old_msgs, health_check, error_handler
+    getid_command, receive_broadcast_message, reply_to_user,
+    periodic_broadcast, cleanup_old_msgs, health_check, error_handler
 )
+from helpers import restore_users_from_telegram, backup_users_to_telegram
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -45,6 +46,8 @@ async def post_init(application: Application):
         logger.info("Webhook cleared!")
     except Exception as e:
         logger.error(f"post_init error: {e}")
+    await restore_users_from_telegram(application.bot)
+    await backup_users_to_telegram(application.bot)
 
 
 def main():
@@ -69,7 +72,6 @@ def main():
         .build()
     )
 
-    # group=-1: Admin broadcast catcher (normal messages ko nahi rokta)
     app.add_handler(MessageHandler(
         filters.ALL & filters.User(ADMIN_ID),
         receive_broadcast_message
@@ -79,14 +81,15 @@ def main():
     app.add_handler(CommandHandler("users", users_command))
     app.add_handler(CommandHandler("broadcast", broadcast_command))
     app.add_handler(CommandHandler("cancel", cancel_command))
+    app.add_handler(CommandHandler("getid", getid_command))
 
     app.add_handler(MessageHandler(
-        filters.TEXT & filters.User(ADMIN_ID) & filters.Regex(r"^/\d+ "),
+        filters.TEXT & filters.User(ADMIN_ID) & filters.Regex(r"^/\d+"),
         reply_to_user
     ))
     app.add_handler(CallbackQueryHandler(
         button_callback,
-        pattern=r"^(plan\||pay\||ver\||mainmenu|howtobuy|support|shop_now|see_now)"
+        pattern=r"^(plan\||pay\||ver\||mainmenu|howtobuy|support|demo|shop_now|see_now)"
     ))
     app.add_handler(CallbackQueryHandler(
         admin_action,
@@ -96,7 +99,7 @@ def main():
     app.add_error_handler(error_handler)
 
     app.job_queue.run_repeating(
-        periodic_broadcast, interval=2 * 60 * 60, first=60,
+        periodic_broadcast, interval=30 * 60, first=60,
         name="periodic_broadcast", job_kwargs={"max_instances": 1}
     )
     app.job_queue.run_repeating(
