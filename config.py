@@ -31,8 +31,8 @@ DEMO_PHOTOS = [
 ]
 # Video file_id lene ke liye bot ko video bhejo, reply me /getid likho
 DEMO_VIDEOS = [
-    # "BAACAgIAAxkBAAIB...",
-    # "BAACAgIAAxkBAAIB...",
+    # "BAACAgUAAxkBAAIdCGs4b0jf9X4GpomkcQQht4STc655AAIgGAACc6UIV7o4uWL6ddiePQQ...",
+    # "BAACAgUAAxkBAAIdC2s4b8sWtDAGGDFGEGweMbgKw66BAAI4HAACe3KJVj3UnaMAAaFM6z0E...",
 ]
 
 # ========== Plans ==========
